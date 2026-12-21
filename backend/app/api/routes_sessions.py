@@ -1,0 +1,89 @@
+"""会话路由：会话 CRUD、带会话的流式解题与媒体访问。"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import AsyncIterator
+
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse, StreamingResponse
+
+from app.agent.solver import solve_stream
+from app.store import db
+
+router = APIRouter(prefix="/api", tags=["sessions"])
+
+
+@router.post("/sessions")
+async def create_session() -> dict:
+    """创建空会话，返回会话 ID。"""
+    return {"id": db.create_session()}
+
+
+@router.get("/sessions")
+async def list_sessions() -> dict:
+    """会话列表，按最近更新倒序。"""
+    return {"sessions": db.list_sessions()}
+
+
+@router.get("/sessions/{session_id}")
+async def get_session(session_id: str) -> dict:
+    """会话详情与全部消息，图片字段转为可访问的 URL。"""
+    sessions = {item["id"]: item for item in db.list_sessions()}
+    if session_id not in sessions:
+        raise HTTPException(status_code=404, detail="会话不存在")
+    messages = [
+        {
+            "id": row.id,
+            "role": row.role,
+            "content": row.content,
+            "image_url": f"/api/media/{row.image_path}" if row.image_path else "",
+            "model": row.model,
+            "created_at": row.created_at,
+        }
+        for row in db.get_messages(session_id)
+    ]
+    return {**sessions[session_id], "messages": messages}
+
+
+@router.post("/sessions/{session_id}/solve")
+async def solve_in_session(
+    session_id: str,
+    text: str = Form(""),
+    image: UploadFile | None = File(None),
+    model: str = Form(""),
+) -> StreamingResponse:
+    """在会话内提交题目，SSE 流式返回解题过程。
+
+    事件类型：stage（阶段切换，图片识别完成时附带 OCR 文本）、
+    delta（正文增量）、tool（工具调用通知）、done（完成，含会话与
+    消息 ID）、error（失败）。
+    """
+    if not db.session_exists(session_id):
+        raise HTTPException(status_code=404, detail="会话不存在")
+    image_bytes = await image.read() if image else None
+    if not text.strip() and not image_bytes:
+        raise HTTPException(status_code=400, detail="题目为空：请输入文字或上传图片")
+    if image_bytes and image.content_type and not image.content_type.startswith("image/"):
+        raise HTTPException(status_code=400, detail="仅支持图片文件")
+
+    async def event_source() -> AsyncIterator[str]:
+        async for ev in solve_stream(text.strip(), image_bytes, model or None, session_id):
+            data = json.dumps(ev["data"], ensure_ascii=False)
+            yield f"event: {ev['event']}\ndata: {data}\n\n"
+
+    return StreamingResponse(
+        event_source(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@router.get("/media/{path:path}")
+async def media(path: str) -> FileResponse:
+    """按存储时返回的相对路径访问消息图片。"""
+    target = db.resolve_media(path)
+    if target is None:
+        raise HTTPException(status_code=404, detail="文件不存在")
+    media_type = "image/png" if target.suffix == ".png" else "image/jpeg"
+    return FileResponse(target, media_type=media_type)

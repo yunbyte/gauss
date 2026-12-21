@@ -1,10 +1,24 @@
 <script setup lang="ts">
-// 聊天主页面：消息流、阶段状态与模型切换。M2 为单轮问答，多轮追问与历史恢复在 M3 实现。
+// 聊天主页面：会话侧栏、消息流、工具调用轨迹与模型切换。
+// 多轮追问基于服务端会话历史；刷新后经 localStorage 恢复当前会话。
 import { nextTick, onMounted, reactive, ref } from 'vue'
 import ChatInput from '@/components/ChatInput.vue'
 import MdRender from '@/components/MdRender.vue'
-import { fetchModels, solveStream, type ModelInfo } from '@/api'
+import {
+  createSession,
+  fetchModels,
+  getSession,
+  listSessions,
+  solveStream,
+  type ModelInfo,
+  type SessionInfo,
+} from '@/api'
 import type { ChatSendPayload } from '@/types'
+
+interface ToolTrace {
+  label: string
+  summary: string
+}
 
 interface ChatMessage {
   role: 'user' | 'assistant'
@@ -12,15 +26,20 @@ interface ChatMessage {
   imageUrl?: string
   stageLabel?: string
   ocrMarkdown?: string
+  tools?: ToolTrace[]
   streaming?: boolean
   error?: string
   model?: string
 }
 
+const ACTIVE_KEY = 'gauss.activeSession'
+
 const messages = ref<ChatMessage[]>([])
 const busy = ref(false)
 const models = ref<ModelInfo[]>([])
 const currentModel = ref('')
+const sessions = ref<SessionInfo[]>([])
+const activeId = ref('')
 const listEl = ref<HTMLElement | null>(null)
 
 onMounted(async () => {
@@ -35,7 +54,37 @@ onMounted(async () => {
   } catch {
     // 清单拿不到时仍可对话：空模型名走后端默认模型
   }
+  await refreshSessions()
+  const saved = localStorage.getItem(ACTIVE_KEY)
+  if (saved && sessions.value.some((s) => s.id === saved)) await openSession(saved)
 })
+
+async function refreshSessions() {
+  try {
+    sessions.value = (await listSessions()).sessions
+  } catch {
+    // 列表失败不打断对话
+  }
+}
+
+async function openSession(id: string) {
+  const detail = await getSession(id)
+  activeId.value = id
+  localStorage.setItem(ACTIVE_KEY, id)
+  messages.value = detail.messages.map((m) => ({
+    role: m.role,
+    text: m.content,
+    imageUrl: m.image_url || undefined,
+    model: m.model || undefined,
+  }))
+  await scrollToBottom(true)
+}
+
+function newSession() {
+  activeId.value = ''
+  localStorage.removeItem(ACTIVE_KEY)
+  messages.value = []
+}
 
 // 只在贴近底部时自动跟随滚动，避免打断用户回看
 async function scrollToBottom(force = false) {
@@ -58,8 +107,11 @@ async function onSend(payload: ChatSendPayload) {
   busy.value = true
   await scrollToBottom(true)
   try {
+    // 首条消息时才真正创建会话，空会话不落库
+    if (!activeId.value) activeId.value = (await createSession()).id
+    localStorage.setItem(ACTIVE_KEY, activeId.value)
     await solveStream(
-      { text: payload.text, image: payload.image, model: currentModel.value },
+      { sessionId: activeId.value, text: payload.text, image: payload.image, model: currentModel.value },
       (ev) => {
         if (ev.event === 'stage') {
           if (ev.data.stage === 'ocr' && ev.data.status === 'done') {
@@ -69,6 +121,8 @@ async function onSend(payload: ChatSendPayload) {
         } else if (ev.event === 'delta') {
           assistant.text += ev.data.text
           void scrollToBottom()
+        } else if (ev.event === 'tool') {
+          assistant.tools = [...(assistant.tools ?? []), { label: ev.data.label, summary: ev.data.summary }]
         } else if (ev.event === 'done') {
           assistant.model = ev.data.model
         } else if (ev.event === 'error') {
@@ -83,55 +137,131 @@ async function onSend(payload: ChatSendPayload) {
     assistant.stageLabel = undefined
     busy.value = false
     void scrollToBottom()
+    void refreshSessions()
   }
 }
 </script>
 
 <template>
-  <main class="chat-home">
-    <header class="page-head">
-      <h1>gauss · 数学题解答助手</h1>
-      <select v-model="currentModel" class="model-select" title="解题模型">
-        <option v-for="m in models" :key="m.alias" :value="m.alias" :disabled="!m.available">
-          {{ m.alias }}{{ m.available ? '' : '（缺密钥）' }}
-        </option>
-      </select>
-    </header>
+  <main class="chat-shell">
+    <aside class="sidebar">
+      <button type="button" class="new-btn" @click="newSession">＋ 新会话</button>
+      <ul class="session-list">
+        <li
+          v-for="s in sessions"
+          :key="s.id"
+          :class="{ active: s.id === activeId }"
+          @click="openSession(s.id)"
+        >
+          <span class="title">{{ s.title || '未命名会话' }}</span>
+        </li>
+      </ul>
+    </aside>
 
-    <section ref="listEl" class="messages">
-      <div v-if="!messages.length" class="empty">
-        <p>上传题目图片、粘贴屏幕截图，或直接输入文字。</p>
-        <p>解答包含思路、步骤与答案，公式自动排版。</p>
-      </div>
+    <section class="chat">
+      <header class="page-head">
+        <h1>gauss · 数学题解答助手</h1>
+        <select v-model="currentModel" class="model-select" title="解题模型">
+          <option v-for="m in models" :key="m.alias" :value="m.alias" :disabled="!m.available">
+            {{ m.alias }}{{ m.available ? '' : '（缺密钥）' }}
+          </option>
+        </select>
+      </header>
 
-      <div v-for="(msg, i) in messages" :key="i" class="msg" :class="msg.role">
-        <img v-if="msg.imageUrl" :src="msg.imageUrl" class="msg-image" alt="题目图片" />
-        <div v-if="msg.role === 'user' && msg.text" class="bubble user-bubble">{{ msg.text }}</div>
-        <div v-else-if="msg.role === 'assistant'" class="bubble assistant-bubble">
-          <p v-if="msg.stageLabel" class="stage">{{ msg.stageLabel }}……</p>
-          <details v-if="msg.ocrMarkdown" class="ocr">
-            <summary>题目识别文本</summary>
-            <div class="ocr-body">
-              <MdRender :source="msg.ocrMarkdown" />
-            </div>
-          </details>
-          <p v-if="msg.error" class="error">{{ msg.error }}</p>
-          <MdRender v-if="msg.text" :source="msg.streaming ? msg.text + ' ▍' : msg.text" />
-          <p v-if="msg.model" class="model-tag">{{ msg.model }}</p>
+      <section ref="listEl" class="messages">
+        <div v-if="!messages.length" class="empty">
+          <p>上传题目图片、粘贴屏幕截图，或直接输入文字。</p>
+          <p>解答包含思路、步骤与答案，公式自动排版，支持继续追问。</p>
         </div>
-      </div>
-    </section>
 
-    <ChatInput :busy="busy" @send="onSend" />
+        <div v-for="(msg, i) in messages" :key="i" class="msg" :class="msg.role">
+          <img v-if="msg.imageUrl" :src="msg.imageUrl" class="msg-image" alt="题目图片" />
+          <div v-if="msg.role === 'user' && msg.text" class="bubble user-bubble">{{ msg.text }}</div>
+          <div v-else-if="msg.role === 'assistant'" class="bubble assistant-bubble">
+            <p v-if="msg.stageLabel" class="stage">{{ msg.stageLabel }}……</p>
+            <details v-if="msg.ocrMarkdown" class="ocr">
+              <summary>题目识别文本</summary>
+              <div class="ocr-body">
+                <MdRender :source="msg.ocrMarkdown" />
+              </div>
+            </details>
+            <ul v-if="msg.tools?.length" class="tools">
+              <li v-for="(t, j) in msg.tools" :key="j">{{ t.label }} · {{ t.summary }}</li>
+            </ul>
+            <p v-if="msg.error" class="error">{{ msg.error }}</p>
+            <MdRender v-if="msg.text" :source="msg.streaming ? msg.text + ' ▍' : msg.text" />
+            <p v-if="msg.model" class="model-tag">{{ msg.model }}</p>
+          </div>
+        </div>
+      </section>
+
+      <ChatInput :busy="busy" @send="onSend" />
+    </section>
   </main>
 </template>
 
 <style scoped>
-.chat-home {
+.chat-shell {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.sidebar {
+  width: 14rem;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--color-border);
+  padding: 0.9rem 0.6rem 0.6rem;
+  margin-right: 1.2rem;
+}
+
+.new-btn {
+  border: 1px solid var(--color-border);
+  background: var(--color-background-soft);
+  color: var(--color-text);
+  border-radius: 8px;
+  padding: 0.45rem;
+  cursor: pointer;
+  margin-bottom: 0.6rem;
+}
+
+.new-btn:hover {
+  border-color: #3b82f6;
+}
+
+.session-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+}
+
+.session-list li {
+  padding: 0.45rem 0.6rem;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.88rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.session-list li:hover {
+  background: var(--color-background-mute);
+}
+
+.session-list li.active {
+  background: #e3effd;
+}
+
+.chat {
   flex: 1;
   display: flex;
   flex-direction: column;
   min-height: 0;
+  min-width: 0;
   padding-bottom: 1rem;
 }
 
@@ -241,6 +371,22 @@ async function onSend(payload: ChatSendPayload) {
   overflow: auto;
 }
 
+.tools {
+  list-style: none;
+  margin: 0 0 0.4rem;
+  padding: 0;
+  font-size: 0.8rem;
+  opacity: 0.65;
+}
+
+.tools li {
+  padding: 0.1rem 0;
+}
+
+.tools li::before {
+  content: '⚙ ';
+}
+
 .assistant-bubble :deep(h2) {
   font-size: 1.02rem;
   margin: 0.7rem 0 0.35rem;
@@ -259,5 +405,11 @@ async function onSend(payload: ChatSendPayload) {
   font-size: 0.75rem;
   opacity: 0.55;
   text-align: right;
+}
+
+@media (max-width: 760px) {
+  .sidebar {
+    display: none;
+  }
 }
 </style>

@@ -3,12 +3,14 @@
 from fastapi import FastAPI
 
 from app.api.routes_ocr import router as ocr_router
+from app.api.routes_sessions import router as sessions_router
 from app.api.routes_solve import router as solve_router
 from app.config import settings
 
 app = FastAPI(title="gauss")
 
 app.include_router(ocr_router)
+app.include_router(sessions_router)
 app.include_router(solve_router)
 
 

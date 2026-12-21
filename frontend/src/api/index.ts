@@ -8,14 +8,36 @@ export interface ModelInfo {
   available: boolean
 }
 
-// SSE 事件类型，与后端 routes_solve 的事件约定一致
+// 会话条目
+export interface SessionInfo {
+  id: string
+  title: string
+  created_at: string
+  updated_at: string
+}
+
+// 历史消息（服务端存储形态）
+export interface MessageInfo {
+  id: number
+  role: 'user' | 'assistant'
+  content: string
+  image_url: string
+  model: string
+  created_at: string
+}
+
+// SSE 事件类型，与后端 solve 路由的事件约定一致
 export type SolveEvent =
   | {
       event: 'stage'
       data: { stage: string; status: string; label: string; markdown?: string; model?: string }
     }
   | { event: 'delta'; data: { text: string } }
-  | { event: 'done'; data: { model: string } }
+  | { event: 'tool'; data: { name: string; label: string; summary: string } }
+  | {
+      event: 'done'
+      data: { session_id: string | null; message_id: number | null; model: string }
+    }
   | { event: 'error'; data: { message: string } }
 
 export async function fetchModels(): Promise<{ default: string; models: ModelInfo[] }> {
@@ -24,16 +46,42 @@ export async function fetchModels(): Promise<{ default: string; models: ModelInf
   return resp.json()
 }
 
+export async function createSession(): Promise<{ id: string }> {
+  const resp = await fetch('/api/sessions', { method: 'POST' })
+  if (!resp.ok) throw new Error(`创建会话失败：HTTP ${resp.status}`)
+  return resp.json()
+}
+
+export async function listSessions(): Promise<{ sessions: SessionInfo[] }> {
+  const resp = await fetch('/api/sessions')
+  if (!resp.ok) throw new Error(`获取会话列表失败：HTTP ${resp.status}`)
+  return resp.json()
+}
+
+export async function getSession(id: string): Promise<SessionInfo & { messages: MessageInfo[] }> {
+  const resp = await fetch(`/api/sessions/${id}`)
+  if (!resp.ok) throw new Error(`获取会话失败：HTTP ${resp.status}`)
+  return resp.json()
+}
+
 // 提交题目并流式接收解题过程
 export async function solveStream(
-  input: { text: string; image: Blob | null; model: string },
+  input: {
+    sessionId: string | null
+    text: string
+    image: Blob | null
+    model: string
+  },
   onEvent: (ev: SolveEvent) => void,
 ): Promise<void> {
   const form = new FormData()
   form.append('text', input.text)
   form.append('model', input.model)
   if (input.image) form.append('image', input.image, 'upload.jpg')
-  const resp = await fetch('/api/solve', { method: 'POST', body: form })
+  const path = input.sessionId
+    ? `/api/sessions/${input.sessionId}/solve`
+    : '/api/solve'
+  const resp = await fetch(path, { method: 'POST', body: form })
   if (!resp.ok || !resp.body) {
     const detail = await resp.json().catch(() => null)
     throw new Error(detail?.detail ?? `请求失败：HTTP ${resp.status}`)

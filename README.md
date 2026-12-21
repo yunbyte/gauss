@@ -39,3 +39,9 @@ curl --noproxy '*' http://127.0.0.1:8000/healthz
 ## 模型配置
 
 根目录 config.toml 定义默认模型、模型别名与各提供商 base_url；密钥在部署时经根目录 secrets.json 单独提供，模板见 secrets.example.json。环境变量 GAUSS_MODEL 可临时覆盖默认模型。连通性验证在 backend/ 目录执行 `uv run python -m scripts.llm_ping`。
+
+## 功能与评测
+
+- 对话按会话组织：侧栏切换历史会话，刷新页面自动恢复最近会话；数据在 data/db/，消息图片在 data/media/（均不入库）
+- 解题智能体挂载三个 SymPy 工具（计算器、方程求解、回代验算），数值计算与解的验算经工具完成，调用轨迹在气泡内可见
+- 正确率评测在 backend/ 目录执行 `uv run python -m scripts.eval_accuracy -c <模型别名>`，题目集为 data/problems-m3.jsonl，报告落 data/experiments/

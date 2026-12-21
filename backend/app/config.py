@@ -67,7 +67,10 @@ class Settings:
 
     def resolve(self, alias: str | None = None) -> tuple[Provider, str]:
         """按别名解析出提供商与真实模型名，别名缺省时使用默认模型。"""
-        entry = self.models[alias or self.default_model]
+        name = alias or self.default_model
+        entry = self.models.get(name)
+        if entry is None:
+            raise ValueError(f"未定义的模型别名 {name}，请在 config.toml 的 models 中配置")
         provider = self.providers.get(entry.provider)
         if provider is None:
             raise ValueError(

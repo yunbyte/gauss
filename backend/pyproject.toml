@@ -13,6 +13,7 @@ dependencies = [
     "paddlepaddle>=3.2.2,<3.3",
     "paddleocr>=3.8.0",
     "paddlex[ocr]>=3.8.0",
+    "sympy>=1.14.0",
 ]
 
 [dependency-groups]

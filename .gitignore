@@ -14,6 +14,7 @@ data/media/
 # 密钥与本地配置
 .env
 .env.local
+/secrets.json
 
 # Manim 渲染中间产物
 media/

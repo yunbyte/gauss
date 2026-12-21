@@ -1,0 +1,14 @@
+{
+  "default_model": "glm-4.6v-flash",
+  "models": {
+    "glm-4.6v-flash": { "provider": "glm", "model": "glm-4.6v-flash" },
+    "glm-4.6v": { "provider": "glm", "model": "glm-4.6v" },
+    "gpt-4o": { "provider": "openai", "model": "gpt-4o" },
+    "qwen3-vl-max": { "provider": "qwen", "model": "qwen3-vl-max" }
+  },
+  "providers": {
+    "glm": { "base_url": "https://open.bigmodel.cn/api/paas/v4" },
+    "openai": { "base_url": "https://api.openai.com/v1" },
+    "qwen": { "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1" }
+  }
+}

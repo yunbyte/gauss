@@ -5,28 +5,38 @@ import json
 from app.config import Settings
 
 
-def _write(path, data):
-    path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+def _write_config(path):
+    path.write_text(
+        """\
+default_model = "m1"
+
+[models.m1]
+provider = "p1"
+model = "real-m1"
+
+[models.m2]
+provider = "p2"
+model = "real-m2"
+
+[providers.p1]
+base_url = "https://p1.example/v1"
+
+[providers.p2]
+base_url = "https://p2.example/v1"
+""",
+        encoding="utf-8",
+    )
+
+
+def _write_secrets(path):
+    path.write_text(json.dumps({"p1": {"api_key": "key-p1"}}), encoding="utf-8")
 
 
 def test_secrets_merge_and_env_override(tmp_path, monkeypatch):
-    config_path = tmp_path / "config.json"
+    config_path = tmp_path / "config.toml"
     secrets_path = tmp_path / "secrets.json"
-    _write(
-        config_path,
-        {
-            "default_model": "m1",
-            "models": {
-                "m1": {"provider": "p1", "model": "real-m1"},
-                "m2": {"provider": "p2", "model": "real-m2"},
-            },
-            "providers": {
-                "p1": {"base_url": "https://p1.example/v1"},
-                "p2": {"base_url": "https://p2.example/v1"},
-            },
-        },
-    )
-    _write(secrets_path, {"p1": {"api_key": "key-p1"}})
+    _write_config(config_path)
+    _write_secrets(secrets_path)
 
     monkeypatch.setenv("GAUSS_MODEL", "m2")
     settings = Settings(config_path, secrets_path)

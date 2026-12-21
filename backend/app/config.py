@@ -2,7 +2,7 @@
 
 配置分两个文件，均位于仓库根目录：
 
-- config.json 存放非机密内容：默认模型、模型清单、各提供商的 base_url
+- config.toml 存放非机密内容：默认模型、模型清单、各提供商的 base_url
 - secrets.json 存放各提供商的 API Key，部署时单独提供，不入库
 
 两个文件的路径可用环境变量 GAUSS_CONFIG 与 GAUSS_SECRETS 覆盖，
@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -44,7 +45,8 @@ class Settings:
     def __init__(self, config_path: Path, secrets_path: Path):
         self.config_path = config_path
         self.secrets_path = secrets_path
-        config = json.loads(config_path.read_text(encoding="utf-8"))
+        with config_path.open("rb") as f:
+            config = tomllib.load(f)
         secrets = {}
         if secrets_path.exists():
             secrets = json.loads(secrets_path.read_text(encoding="utf-8"))
@@ -69,7 +71,7 @@ class Settings:
         provider = self.providers.get(entry.provider)
         if provider is None:
             raise ValueError(
-                f"模型 {entry.alias} 引用的提供商 {entry.provider} 未在 config.json 中定义"
+                f"模型 {entry.alias} 引用的提供商 {entry.provider} 未在 config.toml 中定义"
             )
         if not provider.api_key:
             raise ValueError(f"提供商 {provider.name} 缺少 API Key，请在 secrets.json 中配置")
@@ -82,7 +84,7 @@ class Settings:
 
 def load_settings() -> Settings:
     """按环境变量指定的路径加载配置，缺省路径在仓库根目录。"""
-    config_path = Path(os.environ.get("GAUSS_CONFIG") or ROOT_DIR / "config.json")
+    config_path = Path(os.environ.get("GAUSS_CONFIG") or ROOT_DIR / "config.toml")
     secrets_path = Path(os.environ.get("GAUSS_SECRETS") or ROOT_DIR / "secrets.json")
     return Settings(config_path, secrets_path)
 

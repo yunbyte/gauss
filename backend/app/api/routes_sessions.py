@@ -79,12 +79,13 @@ async def solve_in_session(
     )
 
 
-# 媒体文件按后缀给出正确的 Content-Type，浏览器才能预览图片与播放音频
+# 媒体文件按后缀给出正确的 Content-Type，浏览器才能预览图片、播放音频与视频
 _MEDIA_TYPES = {
     ".png": "image/png",
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
     ".wav": "audio/wav",
+    ".mp4": "video/mp4",
 }
 
 

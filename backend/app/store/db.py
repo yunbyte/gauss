@@ -36,7 +36,7 @@ def _connect() -> sqlite3.Connection:
             """
             CREATE TABLE IF NOT EXISTS sessions (
                 id TEXT PRIMARY KEY,
-                title TEXT NOT NULL DEFAULT '',
+                title TEXT NOT NULL,
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             );
@@ -50,6 +50,16 @@ def _connect() -> sqlite3.Connection:
                 created_at TEXT NOT NULL
             );
             CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id, id);
+            CREATE TABLE IF NOT EXISTS tasks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                message_id INTEGER NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending',
+                attempt INTEGER NOT NULL DEFAULT 0,
+                error TEXT NOT NULL DEFAULT '',
+                video_path TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
             """
         )
         _CONN.commit()
@@ -153,6 +163,68 @@ def get_message(message_id: int) -> MessageRow | None:
             (message_id,),
         ).fetchone()
     return MessageRow(**dict(row)) if row else None
+
+
+def create_task(message_id: int) -> int:
+    """登记一个动画渲染任务，返回任务 ID。"""
+    now = _now()
+    with _LOCK:
+        conn = _connect()
+        cursor = conn.execute(
+            "INSERT INTO tasks (message_id, status, created_at, updated_at) VALUES (?, 'pending', ?, ?)",
+            (message_id, now, now),
+        )
+        conn.commit()
+    return cursor.lastrowid
+
+
+def update_task(
+    task_id: int,
+    status: str | None = None,
+    attempt: int | None = None,
+    error: str | None = None,
+    video_path: str | None = None,
+) -> None:
+    """按字段更新任务，未给的字段保持原值。"""
+    sets, params = [], []
+    for column, value in (
+        ("status", status),
+        ("attempt", attempt),
+        ("error", error),
+        ("video_path", video_path),
+    ):
+        if value is not None:
+            sets.append(f"{column} = ?")
+            params.append(value)
+    if not sets:
+        return
+    sets.append("updated_at = ?")
+    params.append(_now())
+    params.append(task_id)
+    with _LOCK:
+        _connect().execute(f"UPDATE tasks SET {', '.join(sets)} WHERE id = ?", params)
+        _CONN.commit()
+
+
+def get_task(task_id: int) -> dict | None:
+    with _LOCK:
+        row = _connect().execute(
+            "SELECT id, message_id, status, attempt, error, video_path, created_at, updated_at"
+            " FROM tasks WHERE id = ?",
+            (task_id,),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def mark_interrupted_tasks() -> None:
+    """服务启动时把上次遗留的未完成任务标记失败，避免永远轮询。"""
+    with _LOCK:
+        _connect().execute(
+            "UPDATE tasks SET status = 'failed', error = '服务重启，任务中断', updated_at = ?"
+            " WHERE status IN ('pending', 'rendering')",
+            (_now(),),
+        )
+        _CONN.commit()
 
 
 def save_image(session_id: str, image_bytes: bytes, suffix: str = ".jpg") -> str:

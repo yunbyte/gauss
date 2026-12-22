@@ -31,6 +31,7 @@ dependencies = [
     "num2words>=0.5.14",
     "eng-to-ipa>=0.0.2",
     "unidecode>=1.4.0",
+    "manim>=0.22.1",
 ]
 
 [dependency-groups]

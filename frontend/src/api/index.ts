@@ -125,3 +125,32 @@ export async function requestSpeech(messageId: number): Promise<{ url: string }>
   }
   return resp.json()
 }
+
+// 动画渲染任务
+export interface AnimTask {
+  id: number
+  status: 'pending' | 'rendering' | 'success' | 'failed'
+  attempt: number
+  error: string
+  video_path: string
+  video_url?: string
+}
+
+// 为解答创建动画渲染任务，返回任务 ID，进度经 fetchTask 轮询
+export async function requestAnimation(messageId: number): Promise<{ task_id: number }> {
+  const resp = await fetch(`/api/messages/${messageId}/animation`, { method: 'POST' })
+  if (!resp.ok) {
+    const detail = await resp.json().catch(() => null)
+    throw new Error(detail?.detail ?? `创建动画任务失败：HTTP ${resp.status}`)
+  }
+  return resp.json()
+}
+
+export async function fetchTask(taskId: number): Promise<AnimTask> {
+  const resp = await fetch(`/api/tasks/${taskId}`)
+  if (!resp.ok) {
+    const detail = await resp.json().catch(() => null)
+    throw new Error(detail?.detail ?? `查询任务失败：HTTP ${resp.status}`)
+  }
+  return resp.json()
+}

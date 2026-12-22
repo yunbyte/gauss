@@ -1,16 +1,19 @@
 <script setup lang="ts">
 // 聊天主页面：会话侧栏、消息流、工具调用轨迹与模型切换。
 // 多轮追问基于服务端会话历史；刷新后经 localStorage 恢复当前会话。
-import { nextTick, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import ChatInput from '@/components/ChatInput.vue'
 import MdRender from '@/components/MdRender.vue'
 import {
   createSession,
   fetchModels,
+  fetchTask,
   getSession,
   listSessions,
+  requestAnimation,
   requestSpeech,
   solveStream,
+  type AnimTask,
   type ModelInfo,
   type SessionInfo,
 } from '@/api'
@@ -34,6 +37,8 @@ interface ChatMessage {
   model?: string
   speechUrl?: string
   speechLoading?: boolean
+  animTask?: AnimTask
+  animPolling?: boolean
 }
 
 const ACTIVE_KEY = 'gauss.activeSession'
@@ -45,11 +50,17 @@ const currentModel = ref('')
 const sessions = ref<SessionInfo[]>([])
 const activeId = ref('')
 const listEl = ref<HTMLElement | null>(null)
+const modelsError = ref(false)
+
+const noModelAvailable = computed(
+  () => models.value.length > 0 && !models.value.some((m) => m.available),
+)
 
 onMounted(async () => {
   try {
     const result = await fetchModels()
     models.value = result.models
+    modelsError.value = false
     // 默认模型缺密钥时落到第一个可用模型，避免一上来就发出必失败的请求
     const def = result.models.find((m) => m.alias === result.default)
     currentModel.value = def?.available
@@ -57,10 +68,20 @@ onMounted(async () => {
       : (result.models.find((m) => m.available)?.alias ?? result.default)
   } catch {
     // 清单拿不到时仍可对话：空模型名走后端默认模型
+    modelsError.value = true
   }
   await refreshSessions()
   const saved = localStorage.getItem(ACTIVE_KEY)
-  if (saved && sessions.value.some((s) => s.id === saved)) await openSession(saved)
+  if (saved && sessions.value.some((s) => s.id === saved)) {
+    try {
+      await openSession(saved)
+    } catch {
+      // 本地记录的会话可能已不存在，清掉陈旧记录
+      localStorage.removeItem(ACTIVE_KEY)
+      activeId.value = ''
+      await refreshSessions()
+    }
+  }
 })
 
 async function refreshSessions() {
@@ -97,6 +118,36 @@ async function speak(msg: ChatMessage) {
   } finally {
     msg.speechLoading = false
   }
+}
+
+// 创建动画渲染任务并轮询进度直到终态；失败后可再次点击重试
+async function animate(msg: ChatMessage) {
+  if (!msg.id || msg.animPolling) return
+  msg.animPolling = true
+  try {
+    const { task_id } = await requestAnimation(msg.id)
+    msg.animTask = await fetchTask(task_id)
+    for (;;) {
+      await new Promise((r) => setTimeout(r, 2500))
+      msg.animTask = await fetchTask(task_id)
+      if (msg.animTask.status === 'success' || msg.animTask.status === 'failed') break
+    }
+  } catch (e) {
+    msg.error = e instanceof Error ? e.message : '动画任务失败'
+  } finally {
+    msg.animPolling = false
+  }
+}
+
+// 动画按钮文案：按任务状态给出当前动作与进度
+function animLabel(msg: ChatMessage): string {
+  const t = msg.animTask
+  if (!t || msg.animPolling) {
+    return t && t.status === 'rendering' ? `渲染中（第 ${t.attempt} 次尝试）……` : '生成动画'
+  }
+  if (t.status === 'success') return '重新生成动画'
+  if (t.status === 'failed') return '重试动画'
+  return `生成中（第 ${t.attempt} 次尝试）……`
 }
 
 function newSession() {
@@ -167,6 +218,7 @@ async function onSend(payload: ChatSendPayload) {
     <aside class="sidebar">
       <button type="button" class="new-btn" @click="newSession">＋ 新会话</button>
       <ul class="session-list">
+        <li v-if="!sessions.length" class="session-empty">暂无会话</li>
         <li
           v-for="s in sessions"
           :key="s.id"
@@ -181,11 +233,15 @@ async function onSend(payload: ChatSendPayload) {
     <section class="chat">
       <header class="page-head">
         <h1>gauss · 数学题解答助手</h1>
-        <select v-model="currentModel" class="model-select" title="解题模型">
-          <option v-for="m in models" :key="m.alias" :value="m.alias" :disabled="!m.available">
-            {{ m.alias }}{{ m.available ? '' : '（缺密钥）' }}
-          </option>
-        </select>
+        <div class="head-right">
+          <span v-if="modelsError" class="head-hint">模型清单获取失败，将使用后端默认模型</span>
+          <span v-else-if="noModelAvailable" class="head-hint">所有模型均缺密钥，请在 secrets.json 配置</span>
+          <select v-model="currentModel" class="model-select" title="解题模型">
+            <option v-for="m in models" :key="m.alias" :value="m.alias" :disabled="!m.available">
+              {{ m.alias }}{{ m.available ? '' : '（缺密钥）' }}
+            </option>
+          </select>
+        </div>
       </header>
 
       <section ref="listEl" class="messages">
@@ -222,6 +278,25 @@ async function onSend(payload: ChatSendPayload) {
               </button>
               <audio v-if="msg.speechUrl" :src="msg.speechUrl" controls class="speech-audio" />
             </div>
+            <div v-if="msg.id && msg.text && !msg.streaming" class="anim-row">
+              <button
+                type="button"
+                class="speech-btn"
+                :disabled="msg.animPolling || (msg.animTask?.status === 'rendering')"
+                @click="animate(msg)"
+              >
+                {{ animLabel(msg) }}
+              </button>
+              <p v-if="msg.animTask?.status === 'failed'" class="anim-error">
+                {{ msg.animTask.error }}
+              </p>
+            </div>
+            <video
+              v-if="msg.animTask?.video_url"
+              :src="msg.animTask.video_url"
+              controls
+              class="anim-video"
+            ></video>
             <p v-if="msg.model" class="model-tag">{{ msg.model }}</p>
           </div>
         </div>
@@ -312,6 +387,18 @@ async function onSend(payload: ChatSendPayload) {
   color: var(--color-heading);
 }
 
+.head-right {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.head-hint {
+  font-size: 0.8rem;
+  color: #c0392b;
+  opacity: 0.85;
+}
+
 .model-select {
   border: 1px solid var(--color-border);
   border-radius: 8px;
@@ -319,6 +406,13 @@ async function onSend(payload: ChatSendPayload) {
   color: var(--color-text);
   padding: 0.3rem 0.5rem;
   font-size: 0.9rem;
+}
+
+.session-empty {
+  padding: 0.45rem 0.6rem;
+  font-size: 0.85rem;
+  opacity: 0.5;
+  text-align: center;
 }
 
 .messages {
@@ -457,6 +551,29 @@ async function onSend(payload: ChatSendPayload) {
 
 .speech-audio {
   height: 2rem;
+}
+
+.anim-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.anim-error {
+  color: #c0392b;
+  font-size: 0.8rem;
+  opacity: 0.85;
+  margin: 0;
+  word-break: break-all;
+}
+
+.anim-video {
+  width: min(32rem, 100%);
+  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  margin-top: 0.5rem;
 }
 
 .model-tag {

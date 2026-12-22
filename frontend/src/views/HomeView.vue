@@ -1,7 +1,9 @@
 <script setup lang="ts">
-// 聊天主页面：会话侧栏、消息流、工具调用轨迹与模型切换。
-// 多轮追问基于服务端会话历史；刷新后经 localStorage 恢复当前会话。
-import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+// 聊天主页面：会话侧栏、消息流、工具调用轨迹与模型选择。
+// 生成类任务（解题流/语音/动画）的进行时状态在 jobs 注册表里，
+// 按会话与消息 ID 键控：切换会话重建消息列表后状态不丢，任务在后端
+// 继续跑，切回来能看到进行中或已完成的结果。
+import { computed, nextTick, onMounted, ref } from 'vue'
 import ChatInput from '@/components/ChatInput.vue'
 import MdRender from '@/components/MdRender.vue'
 import {
@@ -17,34 +19,22 @@ import {
   type ModelInfo,
   type SessionInfo,
 } from '@/api'
+import { jobs, type SolveJob } from '@/jobs'
 import type { ChatSendPayload } from '@/types'
-
-interface ToolTrace {
-  label: string
-  summary: string
-}
 
 interface ChatMessage {
   role: 'user' | 'assistant'
   text: string
   id?: number
   imageUrl?: string
-  stageLabel?: string
-  ocrMarkdown?: string
-  tools?: ToolTrace[]
-  streaming?: boolean
-  error?: string
   model?: string
-  speechUrl?: string
-  speechLoading?: boolean
-  animTask?: AnimTask
-  animPolling?: boolean
+  reused?: boolean
+  error?: string
 }
 
 const ACTIVE_KEY = 'gauss.activeSession'
 
 const messages = ref<ChatMessage[]>([])
-const busy = ref(false)
 const models = ref<ModelInfo[]>([])
 const currentModel = ref('')
 const sessions = ref<SessionInfo[]>([])
@@ -62,6 +52,19 @@ const modelsHint = computed(() => {
   if (noModelAvailable.value) return '所有模型均缺密钥'
   return ''
 })
+
+// 当前会话进行中的解题流；完成后若已出现在消息列表里则不再渲染
+const activeSolveJob = computed<SolveJob | null>(() => {
+  const job = jobs.solves.get(activeId.value)
+  if (!job) return null
+  if (!job.streaming && job.messageId && messages.value.some((m) => m.id === job.messageId)) {
+    return null
+  }
+  return job
+})
+
+// 输入框忙闲按会话判定：A 会话生成中不影响 B 会话提问
+const busy = computed(() => jobs.solves.get(activeId.value)?.streaming ?? false)
 
 onMounted(async () => {
   try {
@@ -110,51 +113,20 @@ async function openSession(id: string) {
     imageUrl: m.image_url || undefined,
     model: m.model || undefined,
   }))
-  await scrollToBottom(true)
-}
-
-// 生成讲解语音并就地播放；生成过的消息直接复用服务端缓存的音频
-async function speak(msg: ChatMessage) {
-  if (!msg.id || msg.speechLoading || msg.speechUrl) return
-  msg.speechLoading = true
-  try {
-    const result = await requestSpeech(msg.id)
-    msg.speechUrl = result.url
-  } catch (e) {
-    msg.error = e instanceof Error ? e.message : '语音生成失败'
-  } finally {
-    msg.speechLoading = false
-  }
-}
-
-// 创建动画渲染任务并轮询进度直到终态；失败后可再次点击重试
-async function animate(msg: ChatMessage) {
-  if (!msg.id || msg.animPolling) return
-  msg.animPolling = true
-  try {
-    const { task_id } = await requestAnimation(msg.id)
-    msg.animTask = await fetchTask(task_id)
-    for (;;) {
-      await new Promise((r) => setTimeout(r, 2500))
-      msg.animTask = await fetchTask(task_id)
-      if (msg.animTask.status === 'success' || msg.animTask.status === 'failed') break
+  // 刷新恢复：把服务端记录的语音与动画状态灌回注册表，
+  // 未完成的动画任务继续轮询，进度不因刷新丢失
+  for (const m of detail.messages) {
+    if (m.role !== 'assistant' || !m.id) continue
+    if (m.speech_url) jobs.speech.set(m.id, { loading: false, url: m.speech_url })
+    if (m.latest_task) {
+      jobs.anims.set(m.latest_task.id, m.latest_task)
+      jobs.animByMessage.set(m.id, m.latest_task.id)
+      if (m.latest_task.status === 'pending' || m.latest_task.status === 'rendering') {
+        void pollTask(m.latest_task.id)
+      }
     }
-  } catch (e) {
-    msg.error = e instanceof Error ? e.message : '动画任务失败'
-  } finally {
-    msg.animPolling = false
   }
-}
-
-// 动画按钮文案：按任务状态给出当前动作与进度
-function animLabel(msg: ChatMessage): string {
-  const t = msg.animTask
-  if (!t || msg.animPolling) {
-    return t && t.status === 'rendering' ? `渲染中（第 ${t.attempt} 次尝试）……` : '动画演示'
-  }
-  if (t.status === 'success') return '重新生成动画'
-  if (t.status === 'failed') return '重试动画'
-  return `生成中（第 ${t.attempt} 次尝试）……`
+  await scrollToBottom(true)
 }
 
 function newSession() {
@@ -174,48 +146,130 @@ async function scrollToBottom(force = false) {
 }
 
 async function onSend(payload: ChatSendPayload) {
-  const assistant = reactive<ChatMessage>({ role: 'assistant', text: '', streaming: true })
+  // 首条消息时才真正创建会话，空会话不落库
+  if (!activeId.value) activeId.value = (await createSession()).id
+  localStorage.setItem(ACTIVE_KEY, activeId.value)
   messages.value.push({
     role: 'user',
     text: payload.text,
     imageUrl: payload.imageUrl || undefined,
   })
-  messages.value.push(assistant)
-  busy.value = true
+  // 解题流注册到全局注册表：键是会话 ID，切会话再切回来状态仍在
+  const job: SolveJob = {
+    sessionId: activeId.value,
+    userText: payload.text,
+    userImageUrl: payload.imageUrl || undefined,
+    text: '',
+    tools: [],
+    streaming: true,
+    stageLabel: payload.image ? '图片识别中' : '模型求解中',
+  }
+  jobs.solves.set(activeId.value, job)
   await scrollToBottom(true)
   try {
-    // 首条消息时才真正创建会话，空会话不落库
-    if (!activeId.value) activeId.value = (await createSession()).id
-    localStorage.setItem(ACTIVE_KEY, activeId.value)
     await solveStream(
       { sessionId: activeId.value, text: payload.text, image: payload.image, model: currentModel.value },
       (ev) => {
         if (ev.event === 'stage') {
           if (ev.data.stage === 'ocr' && ev.data.status === 'done') {
-            assistant.ocrMarkdown = ev.data.markdown
+            job.ocrMarkdown = ev.data.markdown
           }
-          if (ev.data.status === 'running') assistant.stageLabel = ev.data.label
+          if (ev.data.status === 'running') job.stageLabel = ev.data.label
         } else if (ev.event === 'delta') {
-          assistant.text += ev.data.text
+          job.text += ev.data.text
           void scrollToBottom()
         } else if (ev.event === 'tool') {
-          assistant.tools = [...(assistant.tools ?? []), { label: ev.data.label, summary: ev.data.summary }]
+          job.tools = [...job.tools, { label: ev.data.label, summary: ev.data.summary }]
         } else if (ev.event === 'done') {
-          assistant.model = ev.data.model
-          assistant.id = ev.data.message_id ?? undefined
+          job.streaming = false
+          job.model = ev.data.model
+          job.reused = ev.data.reused
+          job.messageId = ev.data.message_id ?? undefined
+          // 解答此刻已在服务端落库；若用户还在本会话，直接并入消息
+          // 列表，语音讲解/动画演示按钮随即出现（虚拟气泡自动隐去）。
+          // 切在别的会话时不动列表，切回来由会话加载拿到持久化消息。
+          if (job.sessionId === activeId.value && job.messageId) {
+            messages.value.push({
+              role: 'assistant',
+              text: job.text,
+              id: job.messageId,
+              model: job.model,
+              reused: job.reused,
+            })
+          }
         } else if (ev.event === 'error') {
-          assistant.error = ev.data.message
+          job.error = ev.data.message
         }
       },
     )
   } catch (e) {
-    assistant.error = e instanceof Error ? e.message : '请求失败'
+    job.error = e instanceof Error ? e.message : '请求失败'
   } finally {
-    assistant.streaming = false
-    assistant.stageLabel = undefined
-    busy.value = false
+    job.streaming = false
+    job.stageLabel = undefined
     void scrollToBottom()
     void refreshSessions()
+  }
+}
+
+function speechOf(msg: ChatMessage) {
+  return msg.id ? jobs.speech.get(msg.id) : undefined
+}
+
+// 生成讲解语音；状态进注册表，切会话不丢
+async function speak(msg: ChatMessage) {
+  if (!msg.id || busy.value) return
+  const state = speechOf(msg)
+  if (state?.loading || state?.url) return
+  jobs.speech.set(msg.id, { loading: true })
+  try {
+    const result = await requestSpeech(msg.id)
+    jobs.speech.set(msg.id, { loading: false, url: result.url })
+  } catch (e) {
+    jobs.speech.set(msg.id, {
+      loading: false,
+      error: e instanceof Error ? e.message : '语音生成失败',
+    })
+  }
+}
+
+function animTaskOf(msg: ChatMessage): AnimTask | undefined {
+  if (!msg.id) return undefined
+  const taskId = jobs.animByMessage.get(msg.id)
+  return taskId ? jobs.anims.get(taskId) : undefined
+}
+
+// 动画按钮文案：按任务状态给出当前动作与进度
+function animLabel(msg: ChatMessage): string {
+  const t = animTaskOf(msg)
+  if (!t) return '动画演示'
+  if (t.status === 'success') return '重新生成动画'
+  if (t.status === 'failed') return '重试动画'
+  return `渲染中（第 ${t.attempt} 次尝试）……`
+}
+
+// 轮询一个动画任务直到终态，状态持续写注册表；多处触发共用
+async function pollTask(taskId: number) {
+  for (;;) {
+    await new Promise((r) => setTimeout(r, 2500))
+    const task = await fetchTask(taskId)
+    jobs.anims.set(taskId, task)
+    if (task.status === 'success' || task.status === 'failed') return
+  }
+}
+
+// 创建动画渲染任务并轮询进度直到终态；轮询写注册表，切会话不丢
+async function animate(msg: ChatMessage) {
+  if (!msg.id || busy.value) return
+  const running = animTaskOf(msg)
+  if (running && (running.status === 'pending' || running.status === 'rendering')) return
+  try {
+    const { task_id } = await requestAnimation(msg.id)
+    jobs.animByMessage.set(msg.id, task_id)
+    jobs.anims.set(task_id, await fetchTask(task_id))
+    await pollTask(task_id)
+  } catch (e) {
+    msg.error = e instanceof Error ? e.message : '动画任务失败'
   }
 }
 </script>
@@ -243,7 +297,7 @@ async function onSend(payload: ChatSendPayload) {
 
     <section class="chat">
       <section ref="listEl" class="messages">
-        <div v-if="!messages.length" class="empty">
+        <div v-if="!messages.length && !activeSolveJob" class="empty">
           <p>上传题目图片、粘贴屏幕截图，或直接输入文字。</p>
           <p>解答包含思路、步骤与答案，公式自动排版，支持继续追问。</p>
         </div>
@@ -252,49 +306,63 @@ async function onSend(payload: ChatSendPayload) {
           <img v-if="msg.imageUrl" :src="msg.imageUrl" class="msg-image" alt="题目图片" />
           <div v-if="msg.role === 'user' && msg.text" class="bubble user-bubble">{{ msg.text }}</div>
           <div v-else-if="msg.role === 'assistant'" class="bubble assistant-bubble">
-            <p v-if="msg.stageLabel" class="stage">{{ msg.stageLabel }}……</p>
-            <details v-if="msg.ocrMarkdown" class="ocr">
-              <summary>题目识别文本</summary>
-              <div class="ocr-body">
-                <MdRender :source="msg.ocrMarkdown" />
-              </div>
-            </details>
-            <ul v-if="msg.tools?.length" class="tools">
-              <li v-for="(t, j) in msg.tools" :key="j">{{ t.label }} · {{ t.summary }}</li>
-            </ul>
-            <p v-if="msg.error" class="error">{{ msg.error }}</p>
-            <MdRender v-if="msg.text" :source="msg.streaming ? msg.text + ' ▍' : msg.text" />
-            <div v-if="msg.id && msg.text && !msg.streaming" class="speech-row">
+            <MdRender v-if="msg.text" :source="msg.text" />
+            <p v-if="msg.reused" class="reused-tag">♻ 已复用题库解答</p>
+            <div v-if="msg.id && msg.text" class="speech-row">
               <button
-                v-if="!msg.speechUrl"
+                v-if="!speechOf(msg)?.url"
                 type="button"
                 class="speech-btn"
-                :disabled="msg.speechLoading"
+                :disabled="speechOf(msg)?.loading || busy"
                 @click="speak(msg)"
               >
-                {{ msg.speechLoading ? '生成语音中……' : '语音讲解' }}
+                {{ speechOf(msg)?.loading ? '生成语音中……' : '语音讲解' }}
               </button>
-              <audio v-if="msg.speechUrl" :src="msg.speechUrl" controls class="speech-audio" />
+              <audio v-if="speechOf(msg)?.url" :src="speechOf(msg)?.url" controls class="speech-audio" />
             </div>
-            <div v-if="msg.id && msg.text && !msg.streaming" class="anim-row">
+            <div v-if="msg.id && msg.text" class="anim-row">
               <button
                 type="button"
                 class="speech-btn"
-                :disabled="msg.animPolling || (msg.animTask?.status === 'rendering')"
+                :disabled="busy || animTaskOf(msg)?.status === 'rendering' || animTaskOf(msg)?.status === 'pending'"
                 @click="animate(msg)"
               >
                 {{ animLabel(msg) }}
               </button>
-              <p v-if="msg.animTask?.status === 'failed'" class="anim-error">
-                {{ msg.animTask.error }}
+              <p v-if="animTaskOf(msg)?.status === 'failed'" class="anim-error">
+                {{ animTaskOf(msg)?.error }}
               </p>
             </div>
             <video
-              v-if="msg.animTask?.video_url"
-              :src="msg.animTask.video_url"
+              v-if="animTaskOf(msg)?.video_url"
+              :src="animTaskOf(msg)?.video_url"
               controls
               class="anim-video"
             ></video>
+            <p v-if="msg.error" class="error">{{ msg.error }}</p>
+          </div>
+        </div>
+
+        <div v-if="activeSolveJob" class="msg assistant">
+          <div class="bubble assistant-bubble">
+            <p v-if="activeSolveJob.stageLabel" class="stage">{{ activeSolveJob.stageLabel }}……</p>
+            <details v-if="activeSolveJob.ocrMarkdown" class="ocr">
+              <summary>题目识别文本</summary>
+              <div class="ocr-body">
+                <MdRender :source="activeSolveJob.ocrMarkdown" />
+              </div>
+            </details>
+            <ul v-if="activeSolveJob.tools.length" class="tools">
+              <li v-for="(t, j) in activeSolveJob.tools" :key="j">
+                {{ t.label }} · {{ t.summary }}
+              </li>
+            </ul>
+            <p v-if="activeSolveJob.error" class="error">{{ activeSolveJob.error }}</p>
+            <p v-if="activeSolveJob.reused" class="reused-tag">♻ 已复用题库解答</p>
+            <MdRender
+              v-if="activeSolveJob.text"
+              :source="activeSolveJob.streaming ? activeSolveJob.text + ' ▍' : activeSolveJob.text"
+            />
           </div>
         </div>
       </section>
@@ -386,6 +454,13 @@ async function onSend(payload: ChatSendPayload) {
   background: #e3effd;
 }
 
+.session-empty {
+  padding: 0.45rem 0.6rem;
+  font-size: 0.85rem;
+  opacity: 0.5;
+  text-align: center;
+}
+
 .chat {
   flex: 1;
   display: flex;
@@ -393,13 +468,6 @@ async function onSend(payload: ChatSendPayload) {
   min-height: 0;
   min-width: 0;
   padding-bottom: 1rem;
-}
-
-.session-empty {
-  padding: 0.45rem 0.6rem;
-  font-size: 0.85rem;
-  opacity: 0.5;
-  text-align: center;
 }
 
 .messages {
@@ -509,10 +577,10 @@ async function onSend(payload: ChatSendPayload) {
   border-bottom: 1px dashed var(--color-border);
 }
 
-.error {
-  color: #c0392b;
-  margin: 0.2rem 0;
-  font-size: 0.9rem;
+.reused-tag {
+  margin: 0 0 0.3rem;
+  font-size: 0.8rem;
+  color: #1a7f4b;
 }
 
 .speech-row {
@@ -563,6 +631,12 @@ async function onSend(payload: ChatSendPayload) {
   border-radius: 10px;
   border: 1px solid var(--color-border);
   margin-top: 0.5rem;
+}
+
+.error {
+  color: #c0392b;
+  margin: 0.2rem 0;
+  font-size: 0.9rem;
 }
 
 @media (max-width: 760px) {

@@ -60,10 +60,13 @@ def test_speech_route_404_branches():
 
 def test_speech_generate_with_stubs(monkeypatch):
     """打桩改写与合成，验证生成后幂等返回与 GET 查询。"""
-    session_id = db.create_session()
-    message_id = db.add_message(session_id, "assistant", "## 答案\n$x=4$", model="gpt-4o")
+    from app.store.similarity import content_hash
 
-    async def fake_rewrite(content, alias=None):
+    content = "## 答案\n$x=4$"
+    session_id = db.create_session()
+    message_id = db.add_message(session_id, "assistant", content, model="gpt-4o")
+
+    async def fake_rewrite(item, alias=None):
         return ["x 等于四。"]
 
     async def fake_synth(segments, out_path):
@@ -85,7 +88,7 @@ def test_speech_generate_with_stubs(monkeypatch):
     resp = client.post(f"/api/messages/{message_id}/speech")
     assert resp.status_code == 200
     url = resp.json()["url"]
-    assert url.endswith(f"/{message_id}.wav")
+    assert url.endswith(f"/{content_hash(content)}.wav")
     # 幂等：再次生成仍返回同一地址
     assert client.post(f"/api/messages/{message_id}/speech").json()["url"] == url
     # GET 查询与媒体访问

@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 
 from app.agent.solver import solve_stream
 from app.store import db
+from app.tts import engine as tts_engine
 
 router = APIRouter(prefix="/api", tags=["sessions"])
 
@@ -28,12 +29,17 @@ async def list_sessions() -> dict:
 
 @router.get("/sessions/{session_id}")
 async def get_session(session_id: str) -> dict:
-    """会话详情与全部消息，图片字段转为可访问的 URL。"""
+    """会话详情与全部消息。
+
+    解答消息附带刷新恢复所需的状态：已生成的语音地址，以及最近一次
+    动画任务（含状态与成片地址），前端据此还原生成进度。
+    """
     sessions = {item["id"]: item for item in db.list_sessions()}
     if session_id not in sessions:
         raise HTTPException(status_code=404, detail="会话不存在")
-    messages = [
-        {
+    messages = []
+    for row in db.get_messages(session_id):
+        item = {
             "id": row.id,
             "role": row.role,
             "content": row.content,
@@ -41,8 +47,16 @@ async def get_session(session_id: str) -> dict:
             "model": row.model,
             "created_at": row.created_at,
         }
-        for row in db.get_messages(session_id)
-    ]
+        if row.role == "assistant":
+            _, speech_url = tts_engine.speech_file_for(row.content)
+            if speech_url and (db.MEDIA_DIR / speech_url.removeprefix("/api/media/")).exists():
+                item["speech_url"] = speech_url
+            latest = db.get_latest_task(row.id)
+            if latest:
+                if latest["video_path"]:
+                    latest["video_url"] = f"/api/media/{latest['video_path']}"
+                item["latest_task"] = latest
+        messages.append(item)
     return {**sessions[session_id], "messages": messages}
 
 

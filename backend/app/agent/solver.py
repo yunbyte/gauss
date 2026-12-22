@@ -1,13 +1,15 @@
-"""解题编排：OCR、双通道消息组装、历史注入与持久化，产出 SSE 事件序列。
+"""解题编排：OCR、双通道消息组装、历史注入、题库复用与持久化，产出 SSE 事件序列。
 
-带会话的正式链路：注入最近历史（含限量的历史图片）→ 持久化用户
-消息 → 智能体循环求解 → 持久化最终解答。无会话的调试链路只求解
-不落库。
+带会话的正式链路：题库三段式（精确命中重放 → 相似解法注入 few-shot →
+实时生成并回写）→ 持久化最终解答。无会话的调试链路同样享受缓存，
+但不落会话消息。追问轮次依赖会话上下文，不参与复用。
 """
 
 from __future__ import annotations
 
 import base64
+import hashlib
+import os
 from collections.abc import AsyncIterator
 from datetime import datetime, timezone
 
@@ -16,10 +18,17 @@ from app.agent.prompts import SOLVE_SYSTEM_PROMPT
 from app.llm.client import get_client
 from app.ocr.engine import recognize
 from app.store import db
+from app.store.similarity import question_key
 
 # 历史注入的限量：最近消息条数与历史图片张数
 HISTORY_LIMIT = 10
 IMAGE_HISTORY_LIMIT = 3
+
+# 题库相似度阈值：达到 FULL 视为同题整包复用，FEWSHOT 以上注入参考解法
+SIM_FULL_REUSE = 0.92
+SIM_FEWSHOT = 0.75
+# 重放缓存解答时每次 delta 的字符数
+REPLAY_CHUNK_SIZE = 120
 
 # 带图消息的收尾指令：锚定任务，并重申双通道取舍规则
 _IMAGE_TAIL = "请看上面的原图解答题目：文字与公式以 OCR 文本为准，图形的形状与位置关系以原图为准。"
@@ -87,6 +96,16 @@ def _event(name: str, **data) -> dict:
     return {"event": name, "data": data}
 
 
+def _replay_chunks(text: str, size: int = REPLAY_CHUNK_SIZE):
+    """把缓存解答切成 delta 片段，前端照常按打字机渲染。"""
+    for start in range(0, len(text), size):
+        yield text[start : start + size]
+
+
+def _reuse_enabled() -> bool:
+    return os.environ.get("GAUSS_REUSE", "1") != "0"
+
+
 async def solve_stream(
     question: str,
     image_bytes: bytes | None,
@@ -96,7 +115,7 @@ async def solve_stream(
     """完整解题流程，产出事件字典序列。
 
     阶段依次为图片 OCR（如有）与智能体循环求解；done 携带会话与
-    消息 ID（无会话时为空）；任何一步失败统一产出 error 事件。
+    消息 ID 及 reused 标记；任何一步失败统一产出 error 事件。
     """
     ocr_markdown = None
     image_data_url = None
@@ -117,6 +136,31 @@ async def solve_stream(
                 suffix = ".png" if _mime_of(image_bytes) == "image/png" else ".jpg"
                 image_path = db.save_image(session_id, image_bytes, suffix)
             db.add_message(session_id, "user", question, image_path)
+
+        # 题库复用只在会话首轮参与：追问的答案依赖上下文，缓存会张冠李戴
+        first_turn = not history
+        reuse = _reuse_enabled() and first_turn
+        image_hash = None
+        if reuse:
+            image_hash = hashlib.sha256(image_bytes).hexdigest() if image_bytes else ""
+            cached = db.get_solution(question_key(question, image_hash))
+            if cached:
+                yield _event("stage", stage="solve", status="running", label="题库命中，直接返回")
+                for chunk in _replay_chunks(cached["answer"]):
+                    yield _event("delta", text=chunk)
+                if session_id:
+                    answer_id = db.add_message(
+                        session_id, "assistant", cached["answer"], model=cached["model"]
+                    )
+                yield _event(
+                    "done",
+                    session_id=session_id,
+                    message_id=answer_id,
+                    model=cached["model"],
+                    reused=True,
+                )
+                return
+
         if image_bytes:
             yield _event("stage", stage="ocr", status="running", label="图片识别中")
             ocr_markdown = await recognize(image_bytes)
@@ -127,8 +171,26 @@ async def solve_stream(
                 _mime_of(image_bytes),
                 base64.b64encode(image_bytes).decode("ascii"),
             )
+
         messages = [{"role": "system", "content": SOLVE_SYSTEM_PROMPT}]
         messages.extend(build_history_messages(history))
+        # 相似层：中等相似的历史解法作 few-shot 参考（只提质量，不省生成）
+        search_text = question if not ocr_markdown else f"{question}\n{ocr_markdown}"
+        if reuse:
+            reference = db.find_similar_solution(search_text, SIM_FEWSHOT, SIM_FULL_REUSE)
+            if reference:
+                messages.insert(
+                    1,
+                    {
+                        "role": "system",
+                        "content": (
+                            "题库中有一道相似题目的历史解法，仅供参照格式与思路；"
+                            "两题未必相同，数字与条件一律以当前题目为准：\n\n"
+                            f"【相似题目】{reference['question'][:400]}\n\n"
+                            f"【历史解法】{reference['answer'][:1200]}"
+                        ),
+                    },
+                )
         messages.append(
             {"role": "user", "content": build_user_content(question, ocr_markdown, image_data_url)}
         )
@@ -144,7 +206,13 @@ async def solve_stream(
             yield ev
         if session_id:
             answer_id = db.add_message(session_id, "assistant", buffer, model=model)
+        if reuse and buffer:
+            db.put_solution(
+                question_key(question, image_hash or ""), search_text, buffer, model
+            )
     except Exception as exc:  # noqa: BLE001 统一转成 error 事件，前端可展示
         yield _event("error", message=str(exc))
         return
-    yield _event("done", session_id=session_id, message_id=answer_id, model=model)
+    yield _event(
+        "done", session_id=session_id, message_id=answer_id, model=model, reused=False
+    )

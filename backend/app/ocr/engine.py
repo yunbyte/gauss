@@ -6,6 +6,9 @@
 paddle 的预测器不是线程安全的：跨线程调用同一实例会触发不可恢复的
 std::exception。因此这里用单线程执行器把全部推理钉在同一个线程上，
 同时顺带把并发请求串行化，避免多个推理互相抢占 CPU。
+
+识别结果按图片字节哈希做精确缓存（SQLite），重复上传同一张图
+直接命中，不再进模型；缓存对全部调用方透明。
 """
 
 from __future__ import annotations
@@ -16,6 +19,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 from PIL import Image
+
+from app.store import db
 
 _ENGINE = None
 # 全部 OCR 推理固定走这一个线程
@@ -60,6 +65,20 @@ def _recognize_sync(image_bytes: bytes) -> str:
 
 
 async def recognize(image_bytes: bytes) -> str:
-    """图片字节转 Markdown 文本，在专用线程上执行推理。"""
+    """图片字节转 Markdown 文本，在专用线程上执行推理。
+
+    哈希缓存在异步层完成：命中直接返回，未命中进模型并回写。
+    """
+    cached = db.get_ocr_cache(image_bytes)
+    if cached is not None:
+        return cached
     loop = asyncio.get_running_loop()
-    return await loop.run_in_executor(_EXECUTOR, _recognize_sync, image_bytes)
+    markdown = await loop.run_in_executor(_EXECUTOR, _recognize_sync, image_bytes)
+    db.put_ocr_cache(image_bytes, markdown)
+    return markdown
+
+
+async def warmup() -> None:
+    """启动期预加载模型，让首次请求不再承担加载耗时。"""
+    loop = asyncio.get_running_loop()
+    await loop.run_in_executor(_EXECUTOR, _get_engine)

@@ -31,8 +31,12 @@ def test_solve_validations():
     assert resp.status_code == 404
 
 
-def test_solve_unknown_alias_emits_error_event():
-    """模型别名不存在时，SSE 返回可读的 error 事件而不是 5xx。"""
+def test_solve_unknown_alias_emits_error_event(monkeypatch):
+    """模型别名不存在时，SSE 返回可读的 error 事件而不是 5xx。
+
+    关闭题库复用，避免之前测试写入的解答抢先命中。
+    """
+    monkeypatch.setenv("GAUSS_REUSE", "0")
     created = client.post("/api/sessions").json()
     resp = client.post(
         f"/api/sessions/{created['id']}/solve",

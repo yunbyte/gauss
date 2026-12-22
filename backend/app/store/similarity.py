@@ -1,0 +1,48 @@
+"""题库复用的键推导与词面相似度。
+
+精确层用规范化题目文本加图片哈希做键；相似层用字符二元组余弦——
+中学题目文本短、符号多，词面特征已经够分「同题/近题/新题」，
+不引入向量模型，接口留好后续可换语义向量。
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+from collections import Counter
+
+
+def normalize_question(text: str) -> str:
+    """题目文本归一：压掉空白与常见排版差异，保数字与符号原样。"""
+    return re.sub(r"\s+", "", text)
+
+
+def question_key(text: str, image_hash: str = "") -> str:
+    """精确层缓存键：归一文本 + 可选图片哈希联合 sha256。"""
+    payload = normalize_question(text) + "|" + image_hash
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def content_hash(text: str) -> str:
+    """内容寻址键：语音与动画产物按答案文本哈希共享。"""
+    return hashlib.sha256(text.strip().encode("utf-8")).hexdigest()[:16]
+
+
+def _bigrams(text: str) -> Counter:
+    normalized = normalize_question(text)
+    if len(normalized) < 2:
+        return Counter(normalized)
+    return Counter(normalized[i : i + 2] for i in range(len(normalized) - 1))
+
+
+def similarity(left: str, right: str) -> float:
+    """字符二元组余弦相似度，范围 0 到 1。"""
+    if not left.strip() or not right.strip():
+        return 0.0
+    a, b = _bigrams(left), _bigrams(right)
+    if not a or not b:
+        return 0.0
+    common = set(a) & set(b)
+    dot = sum(a[k] * b[k] for k in common)
+    norm = (sum(v * v for v in a.values()) ** 0.5) * (sum(v * v for v in b.values()) ** 0.5)
+    return dot / norm if norm else 0.0

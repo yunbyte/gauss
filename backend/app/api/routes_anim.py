@@ -6,7 +6,7 @@ import asyncio
 
 from fastapi import APIRouter, HTTPException
 
-from app.anim.pipeline import run_task, video_url
+from app.anim.pipeline import run_task, video_url_for
 from app.store import db
 
 router = APIRouter(prefix="/api", tags=["animation"])
@@ -35,5 +35,16 @@ async def get_task(task_id: int) -> dict:
     if task is None:
         raise HTTPException(status_code=404, detail="任务不存在")
     if task["video_path"]:
-        task["video_url"] = video_url(task_id)
+        task["video_url"] = video_url_for(task["video_path"])
+    return task
+
+
+@router.get("/messages/{message_id}/tasks/latest")
+async def get_latest_task(message_id: int) -> dict:
+    """某条解答消息最近一次动画任务，供页面刷新后恢复进度。"""
+    task = db.get_latest_task(message_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="该消息没有动画任务")
+    if task["video_path"]:
+        task["video_url"] = video_url_for(task["video_path"])
     return task

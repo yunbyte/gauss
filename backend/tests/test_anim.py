@@ -133,15 +133,16 @@ def test_pipeline_retry_logic(monkeypatch):
     task = db.get_task(task_id)
     assert task["status"] == "success"
     assert calls == {"generate": 1, "revise": 1}
-    assert task["video_path"].endswith(f"{task_id}.mp4")
-    # 失败到上限的分支
-    task_id2 = db.create_task(message_id)
+    assert task["video_path"].endswith(".mp4")
+    # 失败到上限的分支（换一份解答内容，避开上一任务的成片缓存）
+    mid2 = db.add_message(session_id, "assistant", "另一道题的最终解答")
+    task_id2 = db.create_task(mid2)
 
     async def always_fail(code, out_path):
         raise RenderError("语法错误")
 
     monkeypatch.setattr(pipeline, "render", always_fail)
-    asyncio.run(pipeline.run_task(task_id2, message_id, None))
+    asyncio.run(pipeline.run_task(task_id2, mid2, None))
     failed = db.get_task(task_id2)
     assert failed["status"] == "failed" and failed["attempt"] == pipeline.MAX_ATTEMPTS
 

@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import sqlite3
 import threading
@@ -59,6 +60,19 @@ def _connect() -> sqlite3.Connection:
                 video_path TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS ocr_cache (
+                hash TEXT PRIMARY KEY,
+                markdown TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS solutions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                key TEXT NOT NULL UNIQUE,
+                question TEXT NOT NULL,
+                answer TEXT NOT NULL,
+                model TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL
             );
             """
         )
@@ -225,6 +239,80 @@ def mark_interrupted_tasks() -> None:
             (_now(),),
         )
         _CONN.commit()
+
+
+def get_ocr_cache(image_bytes: bytes) -> str | None:
+    """按图片字节哈希取识别缓存，未命中返回 None。"""
+    digest = hashlib.sha256(image_bytes).hexdigest()
+    with _LOCK:
+        row = _connect().execute(
+            "SELECT markdown FROM ocr_cache WHERE hash = ?", (digest,)
+        ).fetchone()
+    return row["markdown"] if row else None
+
+
+def put_ocr_cache(image_bytes: bytes, markdown: str) -> None:
+    digest = hashlib.sha256(image_bytes).hexdigest()
+    with _LOCK:
+        _connect().execute(
+            "INSERT OR REPLACE INTO ocr_cache (hash, markdown, created_at) VALUES (?, ?, ?)",
+            (digest, markdown, _now()),
+        )
+        _CONN.commit()
+
+
+def get_solution(key: str) -> dict | None:
+    """按精确键取题库解答，未命中返回 None。"""
+    with _LOCK:
+        row = _connect().execute(
+            "SELECT key, question, answer, model, created_at FROM solutions WHERE key = ?",
+            (key,),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def put_solution(key: str, question: str, answer: str, model: str = "") -> None:
+    """写回题库；同键覆盖（模型升级后新答案替换旧答案）。"""
+    with _LOCK:
+        _connect().execute(
+            "INSERT OR REPLACE INTO solutions (key, question, answer, model, created_at)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (key, question, answer, model, _now()),
+        )
+        _CONN.commit()
+
+
+def all_solutions() -> list[dict]:
+    """全部题库条目，供词面相似检索线性扫描。"""
+    with _LOCK:
+        rows = _connect().execute(
+            "SELECT key, question, answer, model FROM solutions ORDER BY id DESC"
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def find_similar_solution(text: str, min_sim: float, max_sim: float) -> dict | None:
+    """找与 text 相似度落在 [min_sim, max_sim) 的最相似题库条目。"""
+    from app.store.similarity import similarity
+
+    best: dict | None = None
+    best_sim = 0.0
+    for row in all_solutions():
+        sim = similarity(text, row["question"])
+        if min_sim <= sim < max_sim and sim > best_sim:
+            best, best_sim = row, sim
+    return best
+
+
+def get_latest_task(message_id: int) -> dict | None:
+    """某条消息最近一次动画任务，供刷新后恢复进度。"""
+    with _LOCK:
+        row = _connect().execute(
+            "SELECT id, message_id, status, attempt, error, video_path, created_at, updated_at"
+            " FROM tasks WHERE message_id = ? ORDER BY id DESC LIMIT 1",
+            (message_id,),
+        ).fetchone()
+    return dict(row) if row else None
 
 
 def save_image(session_id: str, image_bytes: bytes, suffix: str = ".jpg") -> str:

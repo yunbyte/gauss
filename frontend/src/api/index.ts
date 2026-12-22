@@ -16,7 +16,7 @@ export interface SessionInfo {
   updated_at: string
 }
 
-// 历史消息（服务端存储形态）
+// 历史消息（服务端存储形态）；解答消息附带刷新恢复用的语音与任务状态
 export interface MessageInfo {
   id: number
   role: 'user' | 'assistant'
@@ -24,6 +24,8 @@ export interface MessageInfo {
   image_url: string
   model: string
   created_at: string
+  speech_url?: string
+  latest_task?: AnimTask
 }
 
 // SSE 事件类型，与后端 solve 路由的事件约定一致
@@ -36,7 +38,12 @@ export type SolveEvent =
   | { event: 'tool'; data: { name: string; label: string; summary: string } }
   | {
       event: 'done'
-      data: { session_id: string | null; message_id: number | null; model: string }
+      data: {
+        session_id: string | null
+        message_id: number | null
+        model: string
+        reused?: boolean
+      }
     }
   | { event: 'error'; data: { message: string } }
 
@@ -148,6 +155,16 @@ export async function requestAnimation(messageId: number): Promise<{ task_id: nu
 
 export async function fetchTask(taskId: number): Promise<AnimTask> {
   const resp = await fetch(`/api/tasks/${taskId}`)
+  if (!resp.ok) {
+    const detail = await resp.json().catch(() => null)
+    throw new Error(detail?.detail ?? `查询任务失败：HTTP ${resp.status}`)
+  }
+  return resp.json()
+}
+
+// 某条解答消息最近一次动画任务（刷新后恢复进度用）
+export async function fetchLatestTask(messageId: number): Promise<AnimTask> {
+  const resp = await fetch(`/api/messages/${messageId}/tasks/latest`)
   if (!resp.ok) {
     const detail = await resp.json().catch(() => null)
     throw new Error(detail?.detail ?? `查询任务失败：HTTP ${resp.status}`)

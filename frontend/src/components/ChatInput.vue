@@ -271,17 +271,22 @@ textarea {
   min-width: 0;
 }
 
+/* 图片与截图两个按钮之间的间距比其它邻居更大 */
+.toolbar-left {
+  gap: 1rem;
+}
+
 .tool-btn {
   border: 1px solid var(--color-border);
   background: #e7edf6;
   color: var(--color-text);
   border-radius: 8px;
-  padding: 0.3rem 0.9rem;
+  /* 与发送按钮同规格（同内边距同字号）；两字标签经字距与缩进均匀分布 */
+  padding: 0.32rem 1rem;
   cursor: pointer;
   font-size: 0.88rem;
-  /* 两字标签在按钮内均匀分布：字距拉开后用文本缩进找回居中 */
-  letter-spacing: 0.5em;
-  text-indent: 0.5em;
+  letter-spacing: 0.4em;
+  text-indent: 0.4em;
 }
 
 .tool-btn:hover:not(:disabled) {

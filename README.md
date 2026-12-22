@@ -42,6 +42,7 @@ curl --noproxy '*' http://127.0.0.1:8000/healthz
 
 ## 功能与评测
 
-- 对话按会话组织：侧栏切换历史会话，刷新页面自动恢复最近会话；数据在 data/db/，消息图片在 data/media/（均不入库）
+- 对话按会话组织：侧栏切换历史会话，刷新页面自动恢复最近会话；数据在 data/db/，消息图片与讲解音频在 data/media/（均不入库）
 - 解题智能体挂载三个 SymPy 工具（计算器、方程求解、回代验算），数值计算与解的验算经工具完成，调用轨迹在气泡内可见
+- 解答支持语音讲解：气泡内「朗读讲解」生成音频并就地播放，公式转中文读法；引擎为 MeloTTS 中文模型（CPU 合成），包体在 backend/vendor/MeloTTS（裁剪说明见其 PATCHES.md）
 - 正确率评测在 backend/ 目录执行 `uv run python -m scripts.eval_accuracy -c <模型别名>`，题目集为 data/problems-m3.jsonl，报告落 data/experiments/

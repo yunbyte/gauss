@@ -115,3 +115,13 @@ function parseEventBlock(block: string): SolveEvent | null {
   if (!dataLines.length) return null
   return { event: name, data: JSON.parse(dataLines.join('\n')) } as SolveEvent
 }
+
+// 生成讲解语音并返回播放地址；已生成过则服务端直接返回既有地址
+export async function requestSpeech(messageId: number): Promise<{ url: string }> {
+  const resp = await fetch(`/api/messages/${messageId}/speech`, { method: 'POST' })
+  if (!resp.ok) {
+    const detail = await resp.json().catch(() => null)
+    throw new Error(detail?.detail ?? `语音生成失败：HTTP ${resp.status}`)
+  }
+  return resp.json()
+}

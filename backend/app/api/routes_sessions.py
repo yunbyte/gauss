@@ -79,11 +79,20 @@ async def solve_in_session(
     )
 
 
+# 媒体文件按后缀给出正确的 Content-Type，浏览器才能预览图片与播放音频
+_MEDIA_TYPES = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".wav": "audio/wav",
+}
+
+
 @router.get("/media/{path:path}")
 async def media(path: str) -> FileResponse:
-    """按存储时返回的相对路径访问消息图片。"""
+    """按存储时返回的相对路径访问消息图片与讲解音频。"""
     target = db.resolve_media(path)
     if target is None:
         raise HTTPException(status_code=404, detail="文件不存在")
-    media_type = "image/png" if target.suffix == ".png" else "image/jpeg"
+    media_type = _MEDIA_TYPES.get(target.suffix.lower(), "application/octet-stream")
     return FileResponse(target, media_type=media_type)

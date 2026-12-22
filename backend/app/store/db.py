@@ -144,6 +144,17 @@ def add_message(session_id: str, role: str, content: str, image_path: str = "", 
     return cursor.lastrowid
 
 
+def get_message(message_id: int) -> MessageRow | None:
+    """按 ID 取单条消息，供语音生成等按消息维度的操作。"""
+    with _LOCK:
+        row = _connect().execute(
+            "SELECT id, session_id, role, content, image_path, model, created_at"
+            " FROM messages WHERE id = ?",
+            (message_id,),
+        ).fetchone()
+    return MessageRow(**dict(row)) if row else None
+
+
 def save_image(session_id: str, image_bytes: bytes, suffix: str = ".jpg") -> str:
     """用户消息图片落盘，返回相对媒体根目录的路径。"""
     relative = f"{session_id}/{uuid.uuid4().hex[:12]}{suffix}"

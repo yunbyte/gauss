@@ -14,6 +14,23 @@ dependencies = [
     "paddleocr>=3.8.0",
     "paddlex[ocr]>=3.8.0",
     "sympy>=1.14.0",
+    "torch>=2.6,<2.16",
+    "torchaudio>=2.6,<2.16",
+    "librosa>=0.10",
+    "soundfile>=0.12",
+    "scipy>=1.13",
+    "transformers>=4.44",
+    "cached-path>=1.6",
+    "loguru>=0.7",
+    "pypinyin>=0.53",
+    "cn2an>=0.5.22",
+    "jieba>=0.42.1",
+    "tqdm>=4.66",
+    "g2p-en>=2.1.0",
+    "inflect>=7.6.0",
+    "num2words>=0.5.14",
+    "eng-to-ipa>=0.0.2",
+    "unidecode>=1.4.0",
 ]
 
 [dependency-groups]
@@ -28,3 +45,14 @@ testpaths = ["tests"]
 [tool.uv]
 # paddlex 的公式识别解码器使用 Tokenizer.from_buffer，该方法在 tokenizers 1.0 中被移除
 constraint-dependencies = ["tokenizers<1"]
+
+[tool.uv.sources]
+# torch 系列只取 CPU 版，避免 PyPI 默认轮子拖入 CUDA 全家桶；
+# 版本钉 <2.16（该版移除了 torch.jit.script，MeloTTS 上游代码依赖它）
+torch = { index = "pytorch-cpu" }
+torchaudio = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

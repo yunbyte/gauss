@@ -14,3 +14,6 @@ def _load(name: str) -> str:
 
 # 解题系统提示词：双通道输入约定与思路/步骤/答案的输出结构
 SOLVE_SYSTEM_PROMPT = _load("solve.md")
+
+# 口播稿改写提示词：LaTeX 转中文读法，输出分段 JSON 数组
+SPEECH_SYSTEM_PROMPT = _load("speech.md")

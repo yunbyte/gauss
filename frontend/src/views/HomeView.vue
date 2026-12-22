@@ -9,6 +9,7 @@ import {
   fetchModels,
   getSession,
   listSessions,
+  requestSpeech,
   solveStream,
   type ModelInfo,
   type SessionInfo,
@@ -23,6 +24,7 @@ interface ToolTrace {
 interface ChatMessage {
   role: 'user' | 'assistant'
   text: string
+  id?: number
   imageUrl?: string
   stageLabel?: string
   ocrMarkdown?: string
@@ -30,6 +32,8 @@ interface ChatMessage {
   streaming?: boolean
   error?: string
   model?: string
+  speechUrl?: string
+  speechLoading?: boolean
 }
 
 const ACTIVE_KEY = 'gauss.activeSession'
@@ -74,10 +78,25 @@ async function openSession(id: string) {
   messages.value = detail.messages.map((m) => ({
     role: m.role,
     text: m.content,
+    id: m.id,
     imageUrl: m.image_url || undefined,
     model: m.model || undefined,
   }))
   await scrollToBottom(true)
+}
+
+// 生成讲解语音并就地播放；生成过的消息直接复用服务端缓存的音频
+async function speak(msg: ChatMessage) {
+  if (!msg.id || msg.speechLoading || msg.speechUrl) return
+  msg.speechLoading = true
+  try {
+    const result = await requestSpeech(msg.id)
+    msg.speechUrl = result.url
+  } catch (e) {
+    msg.error = e instanceof Error ? e.message : '语音生成失败'
+  } finally {
+    msg.speechLoading = false
+  }
 }
 
 function newSession() {
@@ -125,6 +144,7 @@ async function onSend(payload: ChatSendPayload) {
           assistant.tools = [...(assistant.tools ?? []), { label: ev.data.label, summary: ev.data.summary }]
         } else if (ev.event === 'done') {
           assistant.model = ev.data.model
+          assistant.id = ev.data.message_id ?? undefined
         } else if (ev.event === 'error') {
           assistant.error = ev.data.message
         }
@@ -190,6 +210,18 @@ async function onSend(payload: ChatSendPayload) {
             </ul>
             <p v-if="msg.error" class="error">{{ msg.error }}</p>
             <MdRender v-if="msg.text" :source="msg.streaming ? msg.text + ' ▍' : msg.text" />
+            <div v-if="msg.id && msg.text && !msg.streaming" class="speech-row">
+              <button
+                v-if="!msg.speechUrl"
+                type="button"
+                class="speech-btn"
+                :disabled="msg.speechLoading"
+                @click="speak(msg)"
+              >
+                {{ msg.speechLoading ? '生成语音中……' : '朗读讲解' }}
+              </button>
+              <audio v-if="msg.speechUrl" :src="msg.speechUrl" controls class="speech-audio" />
+            </div>
             <p v-if="msg.model" class="model-tag">{{ msg.model }}</p>
           </div>
         </div>
@@ -398,6 +430,33 @@ async function onSend(payload: ChatSendPayload) {
   color: #c0392b;
   margin: 0.2rem 0;
   font-size: 0.9rem;
+}
+
+.speech-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.speech-btn {
+  border: 1px solid var(--color-border);
+  background: var(--color-background-soft);
+  color: var(--color-text);
+  border-radius: 8px;
+  padding: 0.25rem 0.7rem;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.speech-btn:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+.speech-audio {
+  height: 2rem;
 }
 
 .model-tag {

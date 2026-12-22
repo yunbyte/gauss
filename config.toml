@@ -1,6 +1,7 @@
 # 模型配置。密钥不放在这里，部署时经根目录 secrets.json 提供。
+# 默认模型暂用 gpt-4o：glm-4.6v-flash 免费档限流中，缓解后改回即可。
 
-default_model = "glm-4.6v-flash"
+default_model = "gpt-4o"
 
 # 模型别名：provider 指向下方的提供商，model 是请求时使用的真实模型名。
 # 别名含点，作为表名必须加引号。

@@ -56,6 +56,13 @@ const noModelAvailable = computed(
   () => models.value.length > 0 && !models.value.some((m) => m.available),
 )
 
+// 输入框内模型选择旁的小字提示：清单失败或全缺密钥时给出
+const modelsHint = computed(() => {
+  if (modelsError.value) return '清单获取失败'
+  if (noModelAvailable.value) return '所有模型均缺密钥'
+  return ''
+})
+
 onMounted(async () => {
   try {
     const result = await fetchModels()
@@ -143,7 +150,7 @@ async function animate(msg: ChatMessage) {
 function animLabel(msg: ChatMessage): string {
   const t = msg.animTask
   if (!t || msg.animPolling) {
-    return t && t.status === 'rendering' ? `渲染中（第 ${t.attempt} 次尝试）……` : '生成动画'
+    return t && t.status === 'rendering' ? `渲染中（第 ${t.attempt} 次尝试）……` : '动画演示'
   }
   if (t.status === 'success') return '重新生成动画'
   if (t.status === 'failed') return '重试动画'
@@ -216,6 +223,10 @@ async function onSend(payload: ChatSendPayload) {
 <template>
   <main class="chat-shell">
     <aside class="sidebar">
+      <div class="brand">
+        <h1 class="brand-title">Gauss</h1>
+        <p class="brand-sub">中学数学题解答助手</p>
+      </div>
       <button type="button" class="new-btn" @click="newSession">＋ 新会话</button>
       <ul class="session-list">
         <li v-if="!sessions.length" class="session-empty">暂无会话</li>
@@ -231,19 +242,6 @@ async function onSend(payload: ChatSendPayload) {
     </aside>
 
     <section class="chat">
-      <header class="page-head">
-        <h1>gauss · 数学题解答助手</h1>
-        <div class="head-right">
-          <span v-if="modelsError" class="head-hint">模型清单获取失败，将使用后端默认模型</span>
-          <span v-else-if="noModelAvailable" class="head-hint">所有模型均缺密钥，请在 secrets.json 配置</span>
-          <select v-model="currentModel" class="model-select" title="解题模型">
-            <option v-for="m in models" :key="m.alias" :value="m.alias" :disabled="!m.available">
-              {{ m.alias }}{{ m.available ? '' : '（缺密钥）' }}
-            </option>
-          </select>
-        </div>
-      </header>
-
       <section ref="listEl" class="messages">
         <div v-if="!messages.length" class="empty">
           <p>上传题目图片、粘贴屏幕截图，或直接输入文字。</p>
@@ -274,7 +272,7 @@ async function onSend(payload: ChatSendPayload) {
                 :disabled="msg.speechLoading"
                 @click="speak(msg)"
               >
-                {{ msg.speechLoading ? '生成语音中……' : '朗读讲解' }}
+                {{ msg.speechLoading ? '生成语音中……' : '语音讲解' }}
               </button>
               <audio v-if="msg.speechUrl" :src="msg.speechUrl" controls class="speech-audio" />
             </div>
@@ -297,12 +295,17 @@ async function onSend(payload: ChatSendPayload) {
               controls
               class="anim-video"
             ></video>
-            <p v-if="msg.model" class="model-tag">{{ msg.model }}</p>
           </div>
         </div>
       </section>
 
-      <ChatInput :busy="busy" @send="onSend" />
+      <ChatInput
+        v-model:model="currentModel"
+        :busy="busy"
+        :models="models"
+        :models-hint="modelsHint"
+        @send="onSend"
+      />
     </section>
   </main>
 </template>
@@ -315,13 +318,33 @@ async function onSend(payload: ChatSendPayload) {
 }
 
 .sidebar {
-  width: 14rem;
+  width: 320px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
   border-right: 1px solid var(--color-border);
   padding: 0.9rem 0.6rem 0.6rem;
   margin-right: 1.2rem;
+}
+
+.brand {
+  padding: 0 0.4rem 0.7rem;
+  margin-bottom: 0.7rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.brand-title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--color-heading);
+}
+
+.brand-sub {
+  margin: 0.15rem 0 0;
+  font-size: 0.8rem;
+  opacity: 0.7;
 }
 
 .new-btn {
@@ -370,42 +393,6 @@ async function onSend(payload: ChatSendPayload) {
   min-height: 0;
   min-width: 0;
   padding-bottom: 1rem;
-}
-
-.page-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.9rem 0;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.page-head h1 {
-  margin: 0;
-  font-size: 1.25rem;
-  color: var(--color-heading);
-}
-
-.head-right {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-
-.head-hint {
-  font-size: 0.8rem;
-  color: #c0392b;
-  opacity: 0.85;
-}
-
-.model-select {
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: var(--color-background-soft);
-  color: var(--color-text);
-  padding: 0.3rem 0.5rem;
-  font-size: 0.9rem;
 }
 
 .session-empty {
@@ -458,7 +445,7 @@ async function onSend(payload: ChatSendPayload) {
 .bubble {
   border-radius: 12px;
   padding: 0.65rem 0.95rem;
-  max-width: min(52rem, 100%);
+  max-width: min(60rem, 100%);
 }
 
 .user-bubble {
@@ -514,8 +501,10 @@ async function onSend(payload: ChatSendPayload) {
 }
 
 .assistant-bubble :deep(h2) {
-  font-size: 1.02rem;
-  margin: 0.7rem 0 0.35rem;
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: var(--color-heading);
+  margin: 0.8rem 0 0.4rem;
   padding-bottom: 0.2rem;
   border-bottom: 1px dashed var(--color-border);
 }
@@ -536,7 +525,7 @@ async function onSend(payload: ChatSendPayload) {
 
 .speech-btn {
   border: 1px solid var(--color-border);
-  background: var(--color-background-soft);
+  background: #e7edf6;
   color: var(--color-text);
   border-radius: 8px;
   padding: 0.25rem 0.7rem;
@@ -574,13 +563,6 @@ async function onSend(payload: ChatSendPayload) {
   border-radius: 10px;
   border: 1px solid var(--color-border);
   margin-top: 0.5rem;
-}
-
-.model-tag {
-  margin-top: 0.4rem;
-  font-size: 0.75rem;
-  opacity: 0.55;
-  text-align: right;
 }
 
 @media (max-width: 760px) {

@@ -2,10 +2,19 @@
 import { onMounted, onUnmounted, ref } from 'vue'
 import { prepareImage } from '@/utils/image'
 import type { ChatSendPayload } from '@/types'
+import type { ModelInfo } from '@/api'
 
-// 聊天输入区：文字 + 单张题目图片（选择/拖拽/粘贴），Enter 发送、Shift+Enter 换行。
+// 聊天输入框：文字 + 题目图片（上传/粘贴/屏幕截图）。
+// 左下角为图片与截图按钮，右下角为模型选择与发送。
 
-const props = defineProps<{ busy: boolean }>()
+const props = defineProps<{
+  busy: boolean
+  models: ModelInfo[]
+  modelsHint: string
+}>()
+
+const model = defineModel<string>('model', { default: '' })
+
 const emit = defineEmits<{ send: [payload: ChatSendPayload] }>()
 
 const text = ref('')
@@ -13,6 +22,7 @@ const imageBlob = ref<Blob | null>(null)
 const previewUrl = ref('')
 const previewName = ref('')
 const error = ref('')
+const screenshotLoading = ref(false)
 const fileInput = ref<HTMLInputElement | null>(null)
 const dragOver = ref(false)
 
@@ -23,7 +33,7 @@ async function attach(file: File | Blob) {
     if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
     imageBlob.value = prepared.blob
     previewUrl.value = prepared.url
-    previewName.value = file instanceof File ? file.name : '粘贴的截图'
+    previewName.value = file instanceof File ? file.name : '屏幕截图'
   } catch {
     error.value = '图片读取失败，请换一张试试'
   }
@@ -41,6 +51,39 @@ function onPick(event: Event) {
   const file = input.files?.[0]
   if (file) attach(file)
   input.value = ''
+}
+
+// 屏幕截图：getDisplayMedia 抓一帧当前画面当题目图片。
+// 该 API 仅在安全上下文（本机/HTTPS）可用，局域网 IP 访问时给出提示。
+async function captureScreen() {
+  error.value = ''
+  if (!navigator.mediaDevices?.getDisplayMedia) {
+    error.value = '当前访问方式不支持网页截图（需本机或 HTTPS 访问）；可用系统截图后直接粘贴'
+    return
+  }
+  screenshotLoading.value = true
+  let stream: MediaStream | null = null
+  try {
+    stream = await navigator.mediaDevices.getDisplayMedia({ video: true })
+    const video = document.createElement('video')
+    video.srcObject = stream
+    await video.play()
+    // 等一帧元数据就绪再截，避免拿到 0×0 黑帧
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    const canvas = document.createElement('canvas')
+    canvas.width = video.videoWidth
+    canvas.height = video.videoHeight
+    canvas.getContext('2d')!.drawImage(video, 0, 0)
+    stream.getTracks().forEach((t) => t.stop())
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
+    if (!blob) throw new Error('no frame')
+    await attach(blob)
+  } catch {
+    error.value = error.value || '截图已取消或失败'
+  } finally {
+    stream?.getTracks().forEach((t) => t.stop())
+    screenshotLoading.value = false
+  }
 }
 
 function onDrop(event: DragEvent) {
@@ -93,47 +136,72 @@ onUnmounted(() => document.removeEventListener('paste', onPaste))
         <button type="button" @click="removeImage">移除</button>
       </div>
     </div>
+    <textarea
+      v-model="text"
+      rows="2"
+      placeholder="输入题目文字，或粘贴/上传/截图题目图片；Enter 发送，Shift+Enter 换行"
+      :disabled="busy"
+      @keydown.enter.exact="onEnter"
+    ></textarea>
     <p v-if="error" class="error">{{ error }}</p>
-    <div class="row">
-      <button
-        type="button"
-        class="attach-btn"
-        :disabled="busy"
-        title="上传题目图片"
-        @click="fileInput?.click()"
-      >
-        图片
-      </button>
-      <textarea
-        v-model="text"
-        rows="2"
-        placeholder="输入题目文字，或粘贴截图/上传图片；Enter 发送，Shift+Enter 换行"
-        :disabled="busy"
-        @keydown.enter.exact="onEnter"
-      ></textarea>
-      <button
-        type="button"
-        class="send-btn"
-        :disabled="busy || (!text.trim() && !imageBlob)"
-        @click="submit"
-      >
-        发送
-      </button>
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <button
+          type="button"
+          class="tool-btn"
+          :disabled="busy"
+          title="上传题目图片"
+          @click="fileInput?.click()"
+        >
+          图片
+        </button>
+        <button
+          type="button"
+          class="tool-btn"
+          :disabled="busy || screenshotLoading"
+          title="截取屏幕画面作为题目图片"
+          @click="captureScreen"
+        >
+          {{ screenshotLoading ? '截图…' : '截图' }}
+        </button>
+        <input ref="fileInput" type="file" accept="image/*" hidden @change="onPick" />
+      </div>
+      <div class="toolbar-right">
+        <span v-if="modelsHint" class="models-hint">{{ modelsHint }}</span>
+        <select v-model="model" class="model-select" title="解题模型">
+          <option v-for="m in models" :key="m.alias" :value="m.alias" :disabled="!m.available">
+            {{ m.alias }}{{ m.available ? '' : '（缺密钥）' }}
+          </option>
+        </select>
+        <button
+          type="button"
+          class="send-btn"
+          :disabled="busy || (!text.trim() && !imageBlob)"
+          @click="submit"
+        >
+          发送
+        </button>
+      </div>
     </div>
-    <input ref="fileInput" type="file" accept="image/*" hidden @change="onPick" />
   </section>
 </template>
 
 <style scoped>
 .chat-input {
-  border-top: 1px solid var(--color-border);
-  padding-top: 0.8rem;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-background-soft);
+  padding: 0.55rem 0.7rem;
+  transition: border-color 0.2s;
+}
+
+.chat-input:focus-within {
+  border-color: #3b82f6;
 }
 
 .chat-input.over {
-  outline: 2px dashed #3b82f6;
-  outline-offset: -6px;
-  border-radius: 10px;
+  border: 2px dashed #3b82f6;
+  padding: 0.45rem 0.6rem;
 }
 
 .attach {
@@ -160,54 +228,98 @@ onUnmounted(() => document.removeEventListener('paste', onPaste))
   opacity: 0.7;
 }
 
-.attach-info button,
-.attach-btn {
+.attach-info button {
+  align-self: flex-start;
   border: 1px solid var(--color-border);
-  background: var(--color-background-soft);
+  background: var(--color-background);
   color: var(--color-text);
   border-radius: 8px;
-  padding: 0.25rem 0.7rem;
+  padding: 0.2rem 0.7rem;
   cursor: pointer;
 }
 
-.attach-info button:disabled,
-.attach-btn:disabled {
+textarea {
+  width: 100%;
+  resize: none;
+  border: none;
+  outline: none;
+  padding: 0.35rem 0.15rem;
+  font: inherit;
+  color: var(--color-text);
+  background: transparent;
+}
+
+.error {
+  color: #c0392b;
+  margin: 0.25rem 0 0;
+  font-size: 0.82rem;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-top: 0.35rem;
+}
+
+.toolbar-left,
+.toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.tool-btn {
+  border: 1px solid var(--color-border);
+  background: #e7edf6;
+  color: var(--color-text);
+  border-radius: 8px;
+  padding: 0.3rem 0.9rem;
+  cursor: pointer;
+  font-size: 0.88rem;
+  /* 两字标签在按钮内均匀分布：字距拉开后用文本缩进找回居中 */
+  letter-spacing: 0.5em;
+  text-indent: 0.5em;
+}
+
+.tool-btn:hover:not(:disabled) {
+  border-color: #3b82f6;
+}
+
+.tool-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
 
-.row {
-  display: flex;
-  gap: 0.6rem;
-  align-items: flex-end;
+.models-hint {
+  font-size: 0.78rem;
+  color: #c0392b;
+  opacity: 0.85;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.attach-btn {
-  padding: 0.55rem 0.8rem;
-}
-
-.row textarea {
-  flex: 1;
-  resize: none;
+.model-select {
   border: 1px solid var(--color-border);
-  border-radius: 10px;
-  padding: 0.55rem 0.7rem;
-  font: inherit;
+  border-radius: 8px;
+  background: var(--color-background);
   color: var(--color-text);
-  background: var(--color-background-soft);
-}
-
-.row textarea:focus {
-  outline: 1.5px solid #3b82f6;
+  padding: 0.28rem 0.45rem;
+  font-size: 0.88rem;
+  max-width: 14rem;
 }
 
 .send-btn {
   background: #2563eb;
   color: #fff;
   border: none;
-  border-radius: 10px;
-  padding: 0.55rem 1.1rem;
+  border-radius: 8px;
+  padding: 0.32rem 1rem;
   cursor: pointer;
+  font-size: 0.88rem;
 }
 
 .send-btn:disabled {
@@ -215,9 +327,14 @@ onUnmounted(() => document.removeEventListener('paste', onPaste))
   cursor: not-allowed;
 }
 
-.error {
-  color: #c0392b;
-  margin: 0.3rem 0;
-  font-size: 0.85rem;
+@media (max-width: 640px) {
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .toolbar-right {
+    justify-content: flex-end;
+  }
 }
 </style>

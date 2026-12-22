@@ -1,6 +1,6 @@
 @import './base.css';
 
-/* 聊天应用是全屏纵向布局：整条链路撑满视口高度 */
+/* 聊天应用是全屏纵向布局：整条链路撑满视口高度与浏览器窗口宽度 */
 html,
 body,
 #app {
@@ -10,7 +10,7 @@ body,
 #app {
   display: flex;
   flex-direction: column;
-  max-width: 80rem;
+  max-width: 90rem;
   margin: 0 auto;
-  padding: 0 1rem;
+  padding: 0 1.2rem;
 }

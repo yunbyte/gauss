@@ -14,7 +14,13 @@
 
 ## 开发启动
 
-后端（Python 3.12，依赖由 uv 管理，在 backend/ 目录执行）：
+一键启动前后端（首次使用先在 backend/ 执行 uv sync、frontend/ 执行 npm install）：
+
+```bash
+bash scripts/dev.sh
+```
+
+也可分别启动。后端（Python 3.12，依赖由 uv 管理，在 backend/ 目录执行）：
 
 ```bash
 uv sync                                          # 首次或依赖变更后
@@ -45,4 +51,5 @@ curl --noproxy '*' http://127.0.0.1:8000/healthz
 - 对话按会话组织：侧栏切换历史会话，刷新页面自动恢复最近会话；数据在 data/db/，消息图片与讲解音频在 data/media/（均不入库）
 - 解题智能体挂载三个 SymPy 工具（计算器、方程求解、回代验算），数值计算与解的验算经工具完成，调用轨迹在气泡内可见
 - 解答支持语音讲解：气泡内「朗读讲解」生成音频并就地播放，公式转中文读法；引擎为 MeloTTS 中文模型（CPU 合成），包体在 backend/vendor/MeloTTS（裁剪说明见其 PATCHES.md）
+- 解答支持生成讲解动画：LLM 按 Manim 代码约束生成脚本，服务端沙箱渲染 MP4（854×480@15fps），失败自动回炉重试；依赖系统 ffmpeg 与 LaTeX 之外的绘图链（本机无 LaTeX，动画公式走 Text + Unicode）
 - 正确率评测在 backend/ 目录执行 `uv run python -m scripts.eval_accuracy -c <模型别名>`，题目集为 data/problems-m3.jsonl，报告落 data/experiments/

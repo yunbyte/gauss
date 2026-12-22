@@ -21,11 +21,16 @@ from sympy import simplify, sympify
 
 from app.agent.loop import agent_events
 from app.agent.prompts import SOLVE_SYSTEM_PROMPT
+from app.agent.solver import build_user_content
 from app.llm.client import get_client
+from app.ocr.engine import recognize
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_PROBLEMS = ROOT / "data" / "problems-m3.jsonl"
 EXPERIMENT_DIR = ROOT / "data" / "experiments"
+
+# 输入方式（实验二对比维度）：双通道 / 纯 OCR 文本 / 纯原图 / 纯文字
+MODES = ("dual", "ocr_only", "image_only", "text")
 
 
 def extract_answer_section(text: str) -> str:
@@ -138,18 +143,36 @@ def grade(expected: str, actual: str) -> tuple[str, str]:
     return "wrong", "不一致"
 
 
-async def solve_one(question: str, alias: str | None) -> tuple[str, list[str], float]:
+async def solve_one(
+    question: str,
+    alias: str | None,
+    image_path: str | None = None,
+    mode: str = "text",
+) -> tuple[str, list[str], float]:
     """跑单题，返回 (最终答案文本, 工具调用摘要列表, 耗时秒)。
 
-    办公代理偶发瞬断请求，这里重试至多 3 次。
+    mode 决定双通道的取舍：dual 同时给 OCR 文本与原图，ocr_only 只给
+    识别文本，image_only 只给原图，text 纯文字。办公代理偶发瞬断，
+    这里重试至多 3 次。
     """
     client, model = get_client(alias)
-    messages = [
-        {"role": "system", "content": SOLVE_SYSTEM_PROMPT},
-        {"role": "user", "content": question},
-    ]
+    ocr_markdown = None
+    image_data_url = None
+    if image_path:
+        image_bytes = (ROOT / image_path).read_bytes()
+        if mode in ("dual", "ocr_only"):
+            ocr_markdown = await recognize(image_bytes)
+        if mode in ("dual", "image_only"):
+            image_data_url = "data:image/png;base64," + __import__("base64").b64encode(image_bytes).decode("ascii")
     last_error: Exception | None = None
     for attempt in range(3):
+        messages = [
+            {"role": "system", "content": SOLVE_SYSTEM_PROMPT},
+            {
+                "role": "user",
+                "content": build_user_content(question, ocr_markdown, image_data_url),
+            },
+        ]
         buffer = ""
         tools: list[str] = []
         started = time.monotonic()
@@ -164,14 +187,10 @@ async def solve_one(question: str, alias: str | None) -> tuple[str, list[str], f
         except Exception as exc:  # noqa: BLE001 网络类失败重试
             last_error = exc
             await asyncio.sleep(2 * (attempt + 1))
-            messages = [
-                {"role": "system", "content": SOLVE_SYSTEM_PROMPT},
-                {"role": "user", "content": question},
-            ]
     raise last_error  # type: ignore[misc]
 
 
-async def run(problems_path: Path, alias: str | None, limit: int | None) -> None:
+async def run(problems_path: Path, alias: str | None, limit: int | None, mode: str) -> None:
     items = [json.loads(line) for line in problems_path.read_text(encoding="utf-8").splitlines() if line.strip()]
     if limit:
         items = items[:limit]
@@ -179,7 +198,9 @@ async def run(problems_path: Path, alias: str | None, limit: int | None) -> None
     counts = {"ok": 0, "suspect": 0, "wrong": 0}
     for index, item in enumerate(items, 1):
         try:
-            answer_text, tools, seconds = await solve_one(item["question"], alias)
+            answer_text, tools, seconds = await solve_one(
+                item["question"], alias, item.get("image_path"), mode
+            )
             answer = extract_answer_section(answer_text)
             verdict, basis = grade(item["answer"], answer)
         except Exception as exc:  # noqa: BLE001 单题失败不影响整体
@@ -203,6 +224,7 @@ async def run(problems_path: Path, alias: str | None, limit: int | None) -> None
     accuracy = counts["ok"] / total if total else 0.0
     report = {
         "model": alias or "default",
+        "mode": mode,
         "date": date.today().isoformat(),
         "problems_file": str(problems_path.relative_to(ROOT)),
         "total": total,
@@ -213,7 +235,8 @@ async def run(problems_path: Path, alias: str | None, limit: int | None) -> None
         "items": results,
     }
     EXPERIMENT_DIR.mkdir(parents=True, exist_ok=True)
-    report_path = EXPERIMENT_DIR / f"m3-accuracy-{report['model']}-{report['date']}.json"
+    mode_tag = "" if mode == "text" else f"-{mode}"
+    report_path = EXPERIMENT_DIR / f"m3-accuracy-{report['model']}{mode_tag}-{report['date']}.json"
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(
         f"\n正确 {counts['ok']}/{total}（{accuracy:.1%}），存疑 {counts['suspect']}，错误 {counts['wrong']}"
@@ -226,8 +249,14 @@ def main() -> None:
     parser.add_argument("-c", "--config", default=None, help="模型别名，缺省用 config.toml 的默认模型")
     parser.add_argument("--file", type=Path, default=DEFAULT_PROBLEMS, help="题目 JSONL 路径")
     parser.add_argument("--limit", type=int, default=None, help="只跑前 N 题")
+    parser.add_argument(
+        "--mode",
+        choices=MODES,
+        default="text",
+        help="输入方式：text 纯文字，dual 双通道，ocr_only 纯 OCR 文本，image_only 纯原图（后三种需要题目带 image_path）",
+    )
     args = parser.parse_args()
-    asyncio.run(run(args.file, args.config, args.limit))
+    asyncio.run(run(args.file, args.config, args.limit, args.mode))
 
 
 if __name__ == "__main__":

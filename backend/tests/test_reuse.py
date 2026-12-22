@@ -9,7 +9,7 @@ from app.agent.solver import solve_stream
 from app.ocr import engine as ocr_engine
 from app.main import app
 from app.store import db
-from app.store.similarity import content_hash, question_key, similarity
+from app.store.similarity import question_key, similarity
 
 client = TestClient(app)
 
@@ -108,8 +108,8 @@ def test_fewshot_reference_injected(monkeypatch):
     assert done["data"]["reused"] is False
 
 
-def test_speech_content_addressing(monkeypatch):
-    """同内容两条消息共享同一音频地址。"""
+def test_speech_versions_are_independent(monkeypatch):
+    """语音按消息多版本存储：不同消息各自成版，同消息多版并存。"""
     session_a = db.create_session()
     session_b = db.create_session()
     mid_a = db.add_message(session_a, "assistant", ANSWER, model="m")
@@ -134,45 +134,57 @@ def test_speech_content_addressing(monkeypatch):
     monkeypatch.setattr(routes_speech, "rewrite_speech", fake_rewrite)
     monkeypatch.setattr(routes_speech.engine, "synthesize", fake_synth)
 
-    url_a = client.post(f"/api/messages/{mid_a}/speech").json()["url"]
-    url_b = client.post(f"/api/messages/{mid_b}/speech").json()["url"]
-    assert url_a == url_b
-    assert url_a.endswith(f"/{content_hash(ANSWER)}.wav")
+    url_a = client.post(f"/api/messages/{mid_a}/speech").json()["versions"][0]["url"]
+    url_b = client.post(f"/api/messages/{mid_b}/speech").json()["versions"][0]["url"]
+    assert url_a != url_b
 
 
-def test_anim_instant_success_on_cached_video():
-    """成片已存在时任务直接成功，不进渲染。"""
+def test_anim_task_delete_and_session_delete_cascade(monkeypatch):
+    """任务删除清文件；会话删除级联清理消息、任务、语音与图片。"""
     from app.anim.pipeline import run_task
     from app.anim.renderer import ANIM_DIR
-    from app.store.similarity import content_hash
 
     session_id = db.create_session()
     mid = db.add_message(session_id, "assistant", "一段固定解答内容")
-    out = ANIM_DIR / f"{content_hash('一段固定解答内容')}.mp4"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_bytes(b"cached-mp4")
+    # 图片必须挂到消息上才会进入级联清理范围
+    image_rel = db.save_image(session_id, b"img-bytes")
+    db.add_message(session_id, "user", "题目图片", image_rel)
+    speech_rel = "speech/test-del.wav"
+    speech_dir = db.MEDIA_DIR / "speech"
+    speech_dir.mkdir(parents=True, exist_ok=True)
+    (speech_dir / "test-del.wav").write_bytes(b"audio")
+    db.add_speech(mid, speech_rel)
 
+    # 生成与渲染都打桩：避免真实 LLM 调用与真实渲染
+    async def fake_generate(content, alias=None):
+        return "class GaussAnim(Scene):\n    pass"
+
+    async def fake_render(code, out_path):
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_bytes(b"mp4-bytes")
+
+    monkeypatch.setattr("app.anim.pipeline.generate_anim_script", fake_generate)
+    monkeypatch.setattr("app.anim.pipeline.render", fake_render)
     task_id = db.create_task(mid)
     asyncio.run(run_task(task_id, mid, None))
     task = db.get_task(task_id)
     assert task["status"] == "success"
-    assert task["video_path"].endswith(f"{content_hash('一段固定解答内容')}.mp4")
-    resp = client.get(f"/api/tasks/{task_id}")
-    assert resp.json()["video_url"] == f"/api/media/{task['video_path']}"
+    assert task["video_path"].endswith(f"task_{task_id}.mp4")
 
-
-def test_latest_task_endpoint_and_session_restore():
-    """刷新恢复接口：最新任务查询与会话详情附带恢复状态。"""
-    session_id = db.create_session()
-    mid = db.add_message(session_id, "assistant", "解答内容 X")
-    # 没有任务时 404
-    assert client.get(f"/api/messages/{mid}/tasks/latest").status_code == 404
-    task_id = db.create_task(mid)
-    db.update_task(task_id, status="rendering", attempt=1)
-    latest = client.get(f"/api/messages/{mid}/tasks/latest").json()
-    assert latest["id"] == task_id and latest["status"] == "rendering"
-    # 会话详情带 latest_task；成片存在时还带语音地址
+    # 会话详情带 tasks 与 speeches 列表
     detail = client.get(f"/api/sessions/{session_id}").json()
     msg = detail["messages"][0]
-    assert msg["latest_task"]["id"] == task_id
-    assert "speech_url" not in msg  # 语音文件不存在时不给地址
+    assert msg["tasks"][0]["id"] == task_id
+    assert msg["tasks"][0]["video_url"] == f"/api/media/{task['video_path']}"
+    assert msg["speeches"][0]["path"] == speech_rel
+
+    # 删除单个任务：文件与记录一并消失
+    assert client.delete(f"/api/tasks/{task_id}").status_code == 200
+    assert db.get_task(task_id) is None
+    assert not (db.MEDIA_DIR / task["video_path"]).exists()
+
+    # 删除会话：级联清理语音文件与用户消息图片
+    assert client.delete(f"/api/sessions/{session_id}").status_code == 200
+    assert client.get(f"/api/sessions/{session_id}").status_code == 404
+    assert not (speech_dir / "test-del.wav").exists()
+    assert not (db.MEDIA_DIR / image_rel).exists()

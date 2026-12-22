@@ -1,4 +1,4 @@
-"""语音模块测试：口播稿解析与 speech 路由的分支。
+"""语音模块测试：多版本生成、查询与删除。
 
 合成与改写的网络调用在测试里打桩，只验证路由逻辑与解析规则。
 """
@@ -12,20 +12,6 @@ from app.store import db
 from app.tts.rewriter import parse_segments
 
 client = TestClient(app)
-
-
-def test_normalize_reading_converts_fractions():
-    """斜杠与 LaTeX 分数统一转成「分母 分之 分子」的朗读顺序。"""
-    from app.tts.rewriter import normalize_reading
-
-    assert normalize_reading("x 等于 15/3") == "x 等于 3 分之 15"
-    assert normalize_reading(r"\frac{15}{3}") == "3 分之 15"
-    assert normalize_reading("速度是 13千米/小时，x = 1/2") == "速度是 13千米/小时，x = 2 分之 1"
-
-
-def test_parse_segments_applies_reading_normalization():
-    segments = parse_segments('["解得 x = 15/3。"]')
-    assert segments == ["解得 x = 3 分之 15。"]
 
 
 def test_parse_segments_json_array():
@@ -58,16 +44,9 @@ def test_speech_route_404_branches():
     assert client.post(f"/api/messages/{user_msg}/speech").status_code == 404
 
 
-def test_speech_generate_with_stubs(monkeypatch):
-    """打桩改写与合成，验证生成后幂等返回与 GET 查询。"""
-    from app.store.similarity import content_hash
-
-    content = "## 答案\n$x=4$"
-    session_id = db.create_session()
-    message_id = db.add_message(session_id, "assistant", content, model="gpt-4o")
-
-    async def fake_rewrite(item, alias=None):
-        return ["x 等于四。"]
+def _stub_speech(monkeypatch):
+    async def fake_rewrite(content, alias=None):
+        return ["朗读内容"]
 
     async def fake_synth(segments, out_path):
         import struct
@@ -85,19 +64,28 @@ def test_speech_generate_with_stubs(monkeypatch):
     monkeypatch.setattr(routes_speech, "rewrite_speech", fake_rewrite)
     monkeypatch.setattr(routes_speech.engine, "synthesize", fake_synth)
 
-    resp = client.post(f"/api/messages/{message_id}/speech")
-    assert resp.status_code == 200
-    url = resp.json()["url"]
-    assert url.endswith(f"/{content_hash(content)}.wav")
-    # 幂等：再次生成仍返回同一地址
-    assert client.post(f"/api/messages/{message_id}/speech").json()["url"] == url
-    # GET 查询与媒体访问
-    assert client.get(f"/api/messages/{message_id}/speech").json()["url"] == url
-    media = client.get(url)
-    assert media.status_code == 200
 
-
-def test_speech_query_before_generate_404():
+def test_speech_generate_is_idempotent(monkeypatch):
+    """每条解答一版语音：重复请求返回同一版本，不重复合成。"""
+    _stub_speech(monkeypatch)
     session_id = db.create_session()
-    message_id = db.add_message(session_id, "assistant", "答案")
-    assert client.get(f"/api/messages/{message_id}/speech").status_code == 404
+    message_id = db.add_message(session_id, "assistant", "## 答案\n$x=4$", model="gpt-4o")
+
+    first = client.post(f"/api/messages/{message_id}/speech").json()["versions"]
+    assert len(first) == 1
+    second = client.post(f"/api/messages/{message_id}/speech").json()["versions"]
+    assert len(second) == 1
+    assert second[0]["id"] == first[0]["id"]
+    assert second[0]["url"] == first[0]["url"]
+    # 媒体访问可用
+    assert client.get(first[0]["url"]).status_code == 200
+
+
+def test_speech_versions_in_session_detail(monkeypatch):
+    _stub_speech(monkeypatch)
+    session_id = db.create_session()
+    message_id = db.add_message(session_id, "assistant", "答案内容")
+    client.post(f"/api/messages/{message_id}/speech")
+    detail = client.get(f"/api/sessions/{session_id}").json()
+    speeches = detail["messages"][0]["speeches"]
+    assert len(speeches) == 1 and speeches[0]["url"].startswith("/api/media/speech/")

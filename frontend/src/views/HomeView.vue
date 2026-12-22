@@ -1,13 +1,17 @@
 <script setup lang="ts">
-// 聊天主页面：会话侧栏、消息流、工具调用轨迹与模型选择。
+// 聊天主页面：会话侧栏（可删除）、消息流、多版本语音/动画与模型选择。
 // 生成类任务（解题流/语音/动画）的进行时状态在 jobs 注册表里，
 // 按会话与消息 ID 键控：切换会话重建消息列表后状态不丢，任务在后端
-// 继续跑，切回来能看到进行中或已完成的结果。
-import { computed, nextTick, onMounted, ref } from 'vue'
+// 继续跑，切回来能看到进行中或已完成的结果。语音与动画是多版本
+// 模型：每次生成新增一版，历史版本折叠可回看，可单独删除。
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import ChatInput from '@/components/ChatInput.vue'
+import DotsMenu from '@/components/DotsMenu.vue'
 import MdRender from '@/components/MdRender.vue'
 import {
   createSession,
+  deleteSession as deleteSessionApi,
+  deleteTask,
   fetchModels,
   fetchTask,
   getSession,
@@ -18,8 +22,9 @@ import {
   type AnimTask,
   type ModelInfo,
   type SessionInfo,
+  type SpeechVersion,
 } from '@/api'
-import { jobs, type SolveJob } from '@/jobs'
+import { jobs, pollingTasks, type SolveJob } from '@/jobs'
 import type { ChatSendPayload } from '@/types'
 
 interface ChatMessage {
@@ -27,7 +32,6 @@ interface ChatMessage {
   text: string
   id?: number
   imageUrl?: string
-  model?: string
   reused?: boolean
   error?: string
 }
@@ -46,21 +50,17 @@ const noModelAvailable = computed(
   () => models.value.length > 0 && !models.value.some((m) => m.available),
 )
 
-// 输入框内模型选择旁的小字提示：清单失败或全缺密钥时给出
 const modelsHint = computed(() => {
   if (modelsError.value) return '清单获取失败'
   if (noModelAvailable.value) return '所有模型均缺密钥'
   return ''
 })
 
-// 当前会话进行中的解题流；完成后若已出现在消息列表里则不再渲染
+// 当前会话进行中的解题流：只在流进行中渲染虚拟气泡；
+// 流结束后由 finally 的服务端同步接管展示，避免双气泡
 const activeSolveJob = computed<SolveJob | null>(() => {
   const job = jobs.solves.get(activeId.value)
-  if (!job) return null
-  if (!job.streaming && job.messageId && messages.value.some((m) => m.id === job.messageId)) {
-    return null
-  }
-  return job
+  return job && job.streaming ? job : null
 })
 
 // 输入框忙闲按会话判定：A 会话生成中不影响 B 会话提问
@@ -71,13 +71,11 @@ onMounted(async () => {
     const result = await fetchModels()
     models.value = result.models
     modelsError.value = false
-    // 默认模型缺密钥时落到第一个可用模型，避免一上来就发出必失败的请求
     const def = result.models.find((m) => m.alias === result.default)
     currentModel.value = def?.available
       ? result.default
       : (result.models.find((m) => m.available)?.alias ?? result.default)
   } catch {
-    // 清单拿不到时仍可对话：空模型名走后端默认模型
     modelsError.value = true
   }
   await refreshSessions()
@@ -86,7 +84,6 @@ onMounted(async () => {
     try {
       await openSession(saved)
     } catch {
-      // 本地记录的会话可能已不存在，清掉陈旧记录
       localStorage.removeItem(ACTIVE_KEY)
       activeId.value = ''
       await refreshSessions()
@@ -102,28 +99,37 @@ async function refreshSessions() {
   }
 }
 
-async function openSession(id: string) {
-  const detail = await getSession(id)
-  activeId.value = id
-  localStorage.setItem(ACTIVE_KEY, id)
-  messages.value = detail.messages.map((m) => ({
+// 服务端消息 → 本地消息形态的统一映射
+function mapDetailMessages(detail: { messages: {
+  id: number; role: 'user' | 'assistant'; content: string;
+  image_url: string; model: string; created_at: string
+}[] }): ChatMessage[] {
+  return detail.messages.map((m) => ({
     role: m.role,
     text: m.content,
     id: m.id,
     imageUrl: m.image_url || undefined,
-    model: m.model || undefined,
   }))
-  // 刷新恢复：把服务端记录的语音与动画状态灌回注册表，
+}
+
+async function openSession(id: string) {
+  const detail = await getSession(id)
+  activeId.value = id
+  localStorage.setItem(ACTIVE_KEY, id)
+  messages.value = mapDetailMessages(detail)
+  // 刷新恢复：把服务端记录的语音版本与动画任务灌回注册表，
   // 未完成的动画任务继续轮询，进度不因刷新丢失
   for (const m of detail.messages) {
     if (m.role !== 'assistant' || !m.id) continue
-    if (m.speech_url) jobs.speech.set(m.id, { loading: false, url: m.speech_url })
-    if (m.latest_task) {
-      jobs.anims.set(m.latest_task.id, m.latest_task)
-      jobs.animByMessage.set(m.id, m.latest_task.id)
-      if (m.latest_task.status === 'pending' || m.latest_task.status === 'rendering') {
-        void pollTask(m.latest_task.id)
+    if (m.speeches?.length) jobs.speechVersions.set(m.id, m.speeches)
+    if (m.tasks?.length) {
+      const ids: number[] = []
+      for (const t of m.tasks) {
+        jobs.anims.set(t.id, t)
+        ids.push(t.id)
+        if (t.status === 'pending' || t.status === 'rendering') void pollTask(t.id)
       }
+      jobs.animTasksByMessage.set(m.id, ids)
     }
   }
   await scrollToBottom(true)
@@ -135,7 +141,20 @@ function newSession() {
   messages.value = []
 }
 
-// 只在贴近底部时自动跟随滚动，避免打断用户回看
+// 删除会话：确认后级联清理；删的是当前会话则回到新会话状态
+async function removeSession(id: string) {
+  if (!window.confirm('确定删除该会话？消息、语音与动画将一并清除。')) return
+  try {
+    await deleteSessionApi(id)
+  } catch (e) {
+    window.alert(e instanceof Error ? e.message : '删除失败')
+    return
+  }
+  jobs.solves.delete(id)
+  await refreshSessions()
+  if (activeId.value === id) newSession()
+}
+
 async function scrollToBottom(force = false) {
   const el = listEl.value
   if (!el) return
@@ -146,7 +165,6 @@ async function scrollToBottom(force = false) {
 }
 
 async function onSend(payload: ChatSendPayload) {
-  // 首条消息时才真正创建会话，空会话不落库
   if (!activeId.value) activeId.value = (await createSession()).id
   localStorage.setItem(ACTIVE_KEY, activeId.value)
   messages.value.push({
@@ -154,8 +172,9 @@ async function onSend(payload: ChatSendPayload) {
     text: payload.text,
     imageUrl: payload.imageUrl || undefined,
   })
-  // 解题流注册到全局注册表：键是会话 ID，切会话再切回来状态仍在
-  const job: SolveJob = {
+  // job 必须是 reactive 对象：注册表里若存原始对象，后续字段变更
+  // 不会触发任何界面更新（流式文本冻结、完成态不刷新的根源）
+  const job = reactive<SolveJob>({
     sessionId: activeId.value,
     userText: payload.text,
     userImageUrl: payload.imageUrl || undefined,
@@ -163,9 +182,39 @@ async function onSend(payload: ChatSendPayload) {
     tools: [],
     streaming: true,
     stageLabel: payload.image ? '图片识别中' : '模型求解中',
-  }
+  })
   jobs.solves.set(activeId.value, job)
   await scrollToBottom(true)
+  // 流开始时已存在的解答 ID：用于识别「本轮新落库的解答」
+  const baseline = new Set(
+    messages.value.filter((m) => m.role === 'assistant' && m.id).map((m) => m.id),
+  )
+  // 兜底轮询：SSE 的 done 事件或流关闭信号偶发会经代理丢失，导致
+  // 流循环永远挂起；每 5 秒查一次服务端，解答一旦落库就按完成处理
+  const poll = setInterval(async () => {
+    try {
+      const detail = await getSession(job.sessionId)
+      const assistant = [...detail.messages]
+        .reverse()
+        .find((m) => m.role === 'assistant' && !baseline.has(m.id))
+      console.warn(
+        `[gauss] 轮询 tick：会话 ${job.sessionId} 共 ${detail.messages.length} 条消息，` +
+          `新解答 ${assistant ? '已落库(消息' + assistant.id + ')' : '未落库'}`,
+      )
+      if (!assistant) return
+      clearInterval(poll)
+      console.warn('[gauss] 轮询触发收尾：按服务端数据恢复')
+      job.streaming = false
+      job.text = assistant.content
+      job.model = assistant.model
+      job.messageId = assistant.id
+      if (job.sessionId === activeId.value) messages.value = mapDetailMessages(detail)
+      void refreshSessions()
+      void scrollToBottom()
+    } catch (e) {
+      console.warn('[gauss] 轮询查询失败：', e)
+    }
+  }, 5000)
   try {
     await solveStream(
       { sessionId: activeId.value, text: payload.text, image: payload.image, model: currentModel.value },
@@ -181,22 +230,13 @@ async function onSend(payload: ChatSendPayload) {
         } else if (ev.event === 'tool') {
           job.tools = [...job.tools, { label: ev.data.label, summary: ev.data.summary }]
         } else if (ev.event === 'done') {
+          // 解答已落库；消息列表由 finally 的服务端同步接管，
+          // 这里只收尾注册表状态，避免与同步逻辑竞争出双气泡
+          console.warn('[gauss] 收到 done 事件，解答完成')
           job.streaming = false
           job.model = ev.data.model
           job.reused = ev.data.reused
           job.messageId = ev.data.message_id ?? undefined
-          // 解答此刻已在服务端落库；若用户还在本会话，直接并入消息
-          // 列表，语音讲解/动画演示按钮随即出现（虚拟气泡自动隐去）。
-          // 切在别的会话时不动列表，切回来由会话加载拿到持久化消息。
-          if (job.sessionId === activeId.value && job.messageId) {
-            messages.value.push({
-              role: 'assistant',
-              text: job.text,
-              id: job.messageId,
-              model: job.model,
-              reused: job.reused,
-            })
-          }
         } else if (ev.event === 'error') {
           job.error = ev.data.message
         }
@@ -205,72 +245,156 @@ async function onSend(payload: ChatSendPayload) {
   } catch (e) {
     job.error = e instanceof Error ? e.message : '请求失败'
   } finally {
+    clearInterval(poll)
     job.streaming = false
     job.stageLabel = undefined
+    // 流已结束：以服务端持久化数据为准刷新当前会话的消息列表，
+    // 解答气泡（含语音讲解/动画演示按钮）只此一份，不会出现双气泡
+    if (job.sessionId === activeId.value) {
+      try {
+        const detail = await getSession(job.sessionId)
+        if (activeId.value === job.sessionId) {
+          messages.value = mapDetailMessages(detail)
+          // 复用标记只随 done 事件到达，落库消息没有该字段，完成后补标到对应消息
+          const doneMsg = messages.value.find((m) => m.id === job.messageId)
+          if (doneMsg && job.reused) doneMsg.reused = true
+        }
+      } catch {
+        // 同步失败时兜底：用完成数据补一条，保证按钮可用
+        if (job.messageId && !messages.value.some((m) => m.id === job.messageId)) {
+          messages.value.push({
+            role: 'assistant',
+            text: job.text,
+            id: job.messageId,
+            reused: job.reused,
+          })
+        }
+      }
+    }
     void scrollToBottom()
     void refreshSessions()
   }
 }
 
-function speechOf(msg: ChatMessage) {
-  return msg.id ? jobs.speech.get(msg.id) : undefined
+function speechVersionsOf(msg: ChatMessage): SpeechVersion[] {
+  return msg.id ? (jobs.speechVersions.get(msg.id) ?? []) : []
 }
 
-// 生成讲解语音；状态进注册表，切会话不丢
+function speechBusyOf(msg: ChatMessage): boolean {
+  return msg.id ? (jobs.speechBusy.get(msg.id) ?? false) : false
+}
+
+// 每条解答至多一版语音的播放器引用
+const speechEls = new Map<number, HTMLAudioElement>()
+
+function setSpeechEl(id: number | undefined, el: unknown) {
+  if (!id) return
+  if (el) speechEls.set(id, el as HTMLAudioElement)
+  else speechEls.delete(id)
+}
+
+// 语音讲解：未生成则生成并自动播放；已生成则直接播放
 async function speak(msg: ChatMessage) {
-  if (!msg.id || busy.value) return
-  const state = speechOf(msg)
-  if (state?.loading || state?.url) return
-  jobs.speech.set(msg.id, { loading: true })
+  if (!msg.id || busy.value || speechBusyOf(msg)) return
+  if (speechVersionsOf(msg).length) {
+    speechEls.get(msg.id)?.play().catch(() => {})
+    return
+  }
+  jobs.speechBusy.set(msg.id, true)
+  jobs.speechErrors.delete(msg.id)
   try {
-    const result = await requestSpeech(msg.id)
-    jobs.speech.set(msg.id, { loading: false, url: result.url })
+    const { versions } = await requestSpeech(msg.id)
+    jobs.speechVersions.set(msg.id, versions)
+    await nextTick()
+    speechEls.get(msg.id)?.play().catch(() => {})
   } catch (e) {
-    jobs.speech.set(msg.id, {
-      loading: false,
-      error: e instanceof Error ? e.message : '语音生成失败',
-    })
+    jobs.speechErrors.set(msg.id, e instanceof Error ? e.message : '语音生成失败')
+  } finally {
+    jobs.speechBusy.set(msg.id, false)
   }
 }
 
-function animTaskOf(msg: ChatMessage): AnimTask | undefined {
-  if (!msg.id) return undefined
-  const taskId = jobs.animByMessage.get(msg.id)
-  return taskId ? jobs.anims.get(taskId) : undefined
+function animTasksOf(msg: ChatMessage): AnimTask[] {
+  if (!msg.id) return []
+  return (jobs.animTasksByMessage.get(msg.id) ?? []).map((tid) => jobs.anims.get(tid)!).filter(Boolean)
 }
 
-// 动画按钮文案：按任务状态给出当前动作与进度
-function animLabel(msg: ChatMessage): string {
-  const t = animTaskOf(msg)
-  if (!t) return '动画演示'
-  if (t.status === 'success') return '重新生成动画'
-  if (t.status === 'failed') return '重试动画'
-  return `渲染中（第 ${t.attempt} 次尝试）……`
+// 展开中的是最新一版；折叠的历史版按生成顺序编为 历史动画1..N-1
+function animTotal(msg: ChatMessage): number {
+  return animTasksOf(msg).length
 }
 
-// 轮询一个动画任务直到终态，状态持续写注册表；多处触发共用
-async function pollTask(taskId: number) {
-  for (;;) {
-    await new Promise((r) => setTimeout(r, 2500))
-    const task = await fetchTask(taskId)
-    jobs.anims.set(taskId, task)
-    if (task.status === 'success' || task.status === 'failed') return
-  }
+function hasAnimSuccess(msg: ChatMessage): boolean {
+  return animTasksOf(msg).some((t) => t.status === 'success')
 }
 
-// 创建动画渲染任务并轮询进度直到终态；轮询写注册表，切会话不丢
+// 最新一版成片的播放器引用，「动画演示」按钮点击即播放
+const videoEls = new Map<number, HTMLVideoElement>()
+
+function setVideoEl(id: number | undefined, el: unknown) {
+  if (!id) return
+  if (el) videoEls.set(id, el as HTMLVideoElement)
+  else videoEls.delete(id)
+}
+
+function playLatestAnim(msg: ChatMessage) {
+  if (!msg.id) return
+  videoEls.get(msg.id)?.play().catch(() => {})
+}
+
+function animRendering(msg: ChatMessage): AnimTask | undefined {
+  return animTasksOf(msg).find((t) => t.status === 'pending' || t.status === 'rendering')
+}
+
+function animAttempt(msg: ChatMessage): number {
+  return animRendering(msg)?.attempt ?? 0
+}
+
+// 创建一次全新的动画渲染任务并轮询到终态；轮询写注册表，切会话不丢
 async function animate(msg: ChatMessage) {
   if (!msg.id || busy.value) return
-  const running = animTaskOf(msg)
-  if (running && (running.status === 'pending' || running.status === 'rendering')) return
+  if (animRendering(msg)) return
   try {
     const { task_id } = await requestAnimation(msg.id)
-    jobs.animByMessage.set(msg.id, task_id)
+    jobs.animTasksByMessage.set(msg.id, [
+      task_id,
+      ...(jobs.animTasksByMessage.get(msg.id) ?? []),
+    ])
     jobs.anims.set(task_id, await fetchTask(task_id))
     await pollTask(task_id)
   } catch (e) {
     msg.error = e instanceof Error ? e.message : '动画任务失败'
   }
+}
+
+// 轮询一个动画任务直到终态，状态持续写注册表；多处触发共用且去重
+async function pollTask(taskId: number) {
+  if (pollingTasks.has(taskId)) return
+  pollingTasks.add(taskId)
+  try {
+    for (;;) {
+      await new Promise((r) => setTimeout(r, 2500))
+      const task = await fetchTask(taskId)
+      jobs.anims.set(taskId, task)
+      if (task.status === 'success' || task.status === 'failed') return
+    }
+  } finally {
+    pollingTasks.delete(taskId)
+  }
+}
+
+// 删除一次动画任务及其成片
+async function removeAnim(msg: ChatMessage, task: AnimTask) {
+  if (!msg.id) return
+  try {
+    await deleteTask(task.id)
+  } catch (e) {
+    msg.error = e instanceof Error ? e.message : '删除失败'
+    return
+  }
+  const ids = (jobs.animTasksByMessage.get(msg.id) ?? []).filter((tid) => tid !== task.id)
+  jobs.animTasksByMessage.set(msg.id, ids)
+  jobs.anims.delete(task.id)
 }
 </script>
 
@@ -291,6 +415,7 @@ async function animate(msg: ChatMessage) {
           @click="openSession(s.id)"
         >
           <span class="title">{{ s.title || '未命名会话' }}</span>
+          <DotsMenu item-label="删除会话" title="会话操作" @action="removeSession(s.id)" />
         </li>
       </ul>
     </aside>
@@ -308,37 +433,89 @@ async function animate(msg: ChatMessage) {
           <div v-else-if="msg.role === 'assistant'" class="bubble assistant-bubble">
             <MdRender v-if="msg.text" :source="msg.text" />
             <p v-if="msg.reused" class="reused-tag">♻ 已复用题库解答</p>
+
             <div v-if="msg.id && msg.text" class="speech-row">
               <button
-                v-if="!speechOf(msg)?.url"
                 type="button"
                 class="speech-btn"
-                :disabled="speechOf(msg)?.loading || busy"
+                :disabled="speechBusyOf(msg) || busy"
                 @click="speak(msg)"
               >
-                {{ speechOf(msg)?.loading ? '生成语音中……' : '语音讲解' }}
+                {{ speechBusyOf(msg) ? '生成语音中……' : '语音讲解' }}
               </button>
-              <audio v-if="speechOf(msg)?.url" :src="speechOf(msg)?.url" controls class="speech-audio" />
+              <p v-if="jobs.speechErrors.get(msg.id)" class="error">
+                {{ jobs.speechErrors.get(msg.id) }}
+              </p>
+              <audio
+                v-if="speechVersionsOf(msg).length"
+                :src="speechVersionsOf(msg)[0]!.url"
+                controls
+                class="speech-audio"
+                :ref="(el) => setSpeechEl(msg.id, el)"
+              />
             </div>
+
             <div v-if="msg.id && msg.text" class="anim-row">
               <button
+                v-if="!hasAnimSuccess(msg)"
                 type="button"
                 class="speech-btn"
-                :disabled="busy || animTaskOf(msg)?.status === 'rendering' || animTaskOf(msg)?.status === 'pending'"
+                :disabled="busy || !!animRendering(msg)"
                 @click="animate(msg)"
               >
-                {{ animLabel(msg) }}
+                {{
+                  animRendering(msg)
+                    ? `渲染中（第 ${animAttempt(msg)} 次尝试）……`
+                    : '动画演示'
+                }}
               </button>
-              <p v-if="animTaskOf(msg)?.status === 'failed'" class="anim-error">
-                {{ animTaskOf(msg)?.error }}
-              </p>
+              <template v-else>
+                <button type="button" class="speech-btn anim-play-btn" @click="playLatestAnim(msg)">
+                  动画演示
+                </button>
+                <button
+                  type="button"
+                  class="speech-btn"
+                  :disabled="busy || !!animRendering(msg)"
+                  @click="animate(msg)"
+                >
+                  {{
+                    animRendering(msg)
+                      ? `渲染中（第 ${animAttempt(msg)} 次尝试）……`
+                      : '重新生成演示动画'
+                  }}
+                </button>
+              </template>
             </div>
-            <video
-              v-if="animTaskOf(msg)?.video_url"
-              :src="animTaskOf(msg)?.video_url"
-              controls
-              class="anim-video"
-            ></video>
+            <template v-for="(t, j) in animTasksOf(msg)" :key="t.id">
+              <details v-if="j > 0" class="old-anim">
+                <summary>历史动画{{ j }}</summary>
+                <div class="old-anim-body">
+                  <div class="anim-block">
+                    <video v-if="t.video_url" :src="t.video_url" controls class="anim-video"></video>
+                    <DotsMenu item-label="删除该动画" title="动画操作" @action="removeAnim(msg, t)" />
+                  </div>
+                </div>
+              </details>
+              <template v-else>
+                <p v-if="t.status === 'pending' || t.status === 'rendering'" class="stage">
+                  渲染中（第 {{ animAttempt(msg) }} 次尝试）……
+                </p>
+                <p v-if="t.status === 'failed'" class="anim-error">{{ t.error }}</p>
+                <div v-if="t.video_url" class="anim-current">
+                  <p class="anim-caption">动画{{ animTotal(msg) }}</p>
+                  <div class="anim-block">
+                    <video
+                      :src="t.video_url"
+                      controls
+                      class="anim-video"
+                      :ref="(el) => setVideoEl(msg.id, el)"
+                    ></video>
+                    <DotsMenu item-label="删除该动画" title="动画操作" @action="removeAnim(msg, t)" />
+                  </div>
+                </div>
+              </template>
+            </template>
             <p v-if="msg.error" class="error">{{ msg.error }}</p>
           </div>
         </div>
@@ -437,13 +614,13 @@ async function animate(msg: ChatMessage) {
 }
 
 .session-list li {
-  padding: 0.45rem 0.6rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.5rem 0.45rem 0.6rem;
   border-radius: 8px;
   cursor: pointer;
   font-size: 0.88rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .session-list li:hover {
@@ -452,6 +629,31 @@ async function animate(msg: ChatMessage) {
 
 .session-list li.active {
   background: #e3effd;
+}
+
+.session-list .title {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.del-btn {
+  border: none;
+  background: transparent;
+  color: var(--color-text);
+  opacity: 0.45;
+  border-radius: 6px;
+  padding: 0.1rem 0.35rem;
+  cursor: pointer;
+  font-size: 0.8rem;
+  flex-shrink: 0;
+}
+
+.del-btn:hover {
+  opacity: 1;
+  color: #c0392b;
+  background: rgba(192, 57, 43, 0.08);
 }
 
 .session-empty {
@@ -584,11 +786,20 @@ async function animate(msg: ChatMessage) {
 }
 
 .speech-row {
+  margin-top: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.speech-row > .speech-btn {
+  align-self: flex-start;
+}
+
+.version-row {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  margin-top: 0.5rem;
-  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 .speech-btn {
@@ -608,21 +819,51 @@ async function animate(msg: ChatMessage) {
 
 .speech-audio {
   height: 2rem;
+  flex: 1;
+  min-width: 0;
 }
 
 .anim-row {
+  margin-top: 0.6rem;
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  margin-top: 0.35rem;
+  gap: 0.8rem;
   flex-wrap: wrap;
+}
+
+.old-anim {
+  margin-bottom: 0.4rem;
+  font-size: 0.85rem;
+}
+
+.old-anim summary {
+  cursor: pointer;
+  opacity: 0.65;
+}
+
+.old-anim-body {
+  margin-top: 0.4rem;
+}
+
+/* 视频与 ⋯ 菜单同一行底对齐：菜单物理上钉在视频右侧，不会飘走 */
+.anim-block {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 0.4rem;
+  max-width: 100%;
+}
+
+.anim-caption {
+  margin: 0.3rem 0 0.15rem;
+  font-size: 0.8rem;
+  opacity: 0.6;
 }
 
 .anim-error {
   color: #c0392b;
   font-size: 0.8rem;
   opacity: 0.85;
-  margin: 0;
+  margin: 0.2rem 0;
   word-break: break-all;
 }
 
@@ -630,7 +871,7 @@ async function animate(msg: ChatMessage) {
   width: min(32rem, 100%);
   border-radius: 10px;
   border: 1px solid var(--color-border);
-  margin-top: 0.5rem;
+  margin-bottom: 0;
 }
 
 .error {

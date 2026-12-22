@@ -2,8 +2,8 @@
 
 任务状态写入 SQLite（pending → rendering(attempt N) → success/failed），
 前端按任务 ID 轮询。渲染报错的尾段连同旧代码回传模型修复重出。
-视频产物按答案文本哈希内容寻址：同一份解答跨会话共享成片，
-任务创建时若成片已存在则直接标记成功，不再渲染。
+视频产物按任务独立存储（anim/task_{任务ID}.mp4）：每次创建都是
+一次全新渲染，多版本并存互不覆盖，删除任务时清理对应成片。
 """
 
 from __future__ import annotations
@@ -14,7 +14,6 @@ from app.anim.generator import find_forbidden_tex, generate_anim_script, revise_
 from app.anim.generator import _TEX_HINT
 from app.anim.renderer import ANIM_DIR, RenderError, render
 from app.store import db
-from app.store.similarity import content_hash
 
 MAX_ATTEMPTS = 3
 GENERATE_RETRIES = 3
@@ -45,12 +44,8 @@ async def run_task(task_id: int, message_id: int, model_alias: str | None) -> No
         db.update_task(task_id, status="failed", error="消息不存在或不是解答消息")
         return
     content = row.content
-    out_path = ANIM_DIR / f"{content_hash(content)}.mp4"
+    out_path = ANIM_DIR / f"task_{task_id}.mp4"
     relative = str(out_path.relative_to(db.MEDIA_DIR))
-    # 内容寻址命中：同一份解答的成片已存在，直接成功不再渲染
-    if out_path.exists():
-        db.update_task(task_id, status="success", video_path=relative)
-        return
     last_error = ""
     last_code = ""
     try:

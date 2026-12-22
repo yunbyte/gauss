@@ -16,7 +16,6 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from app.store.db import MEDIA_DIR
-from app.store.similarity import content_hash
 
 # 裁剪版 MeloTTS 包体在 vendor 目录，见 vendor/MeloTTS/PATCHES.md。
 # 路径常驻 sys.path：melo 内部存在绝对式包内导入，仅导入瞬间挂载不够。
@@ -30,15 +29,9 @@ _BERT_MIX_DIR = Path(__file__).resolve().parents[2] / "vendor" / "models" / "ber
 if _BERT_MIX_DIR.is_dir():
     os.environ.setdefault("GAUSS_BERT_MIX", str(_BERT_MIX_DIR))
 
-# 生成音频的输出目录，文件名即幂等键（{答案内容哈希}.wav）
+# 生成音频的输出目录，文件按版本 ID 落盘，多版本并存
 SPEECH_DIR = MEDIA_DIR / "speech"
 SEGMENT_PAUSE_SECONDS = 0.4
-
-
-def speech_file_for(text: str) -> tuple[Path, str]:
-    """按答案文本的内容哈希定位音频文件，返回 (路径, 访问地址)。"""
-    digest = content_hash(text)
-    return SPEECH_DIR / f"{digest}.wav", f"/api/media/speech/{digest}.wav"
 
 _EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="tts-engine")
 _MODEL = None

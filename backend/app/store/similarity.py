@@ -23,11 +23,6 @@ def question_key(text: str, image_hash: str = "") -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-def content_hash(text: str) -> str:
-    """内容寻址键：语音与动画产物按答案文本哈希共享。"""
-    return hashlib.sha256(text.strip().encode("utf-8")).hexdigest()[:16]
-
-
 def _bigrams(text: str) -> Counter:
     normalized = normalize_question(text)
     if len(normalized) < 2:

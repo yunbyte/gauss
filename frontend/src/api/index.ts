@@ -16,7 +16,15 @@ export interface SessionInfo {
   updated_at: string
 }
 
-// 历史消息（服务端存储形态）；解答消息附带刷新恢复用的语音与任务状态
+// 历史消息（服务端存储形态）；解答消息附带的语音与动画是多版本列表
+export interface SpeechVersion {
+  id: number
+  message_id: number
+  path: string
+  created_at: string
+  url: string
+}
+
 export interface MessageInfo {
   id: number
   role: 'user' | 'assistant'
@@ -24,8 +32,8 @@ export interface MessageInfo {
   image_url: string
   model: string
   created_at: string
-  speech_url?: string
-  latest_task?: AnimTask
+  speeches?: SpeechVersion[]
+  tasks?: AnimTask[]
 }
 
 // SSE 事件类型，与后端 solve 路由的事件约定一致
@@ -123,8 +131,8 @@ function parseEventBlock(block: string): SolveEvent | null {
   return { event: name, data: JSON.parse(dataLines.join('\n')) } as SolveEvent
 }
 
-// 生成讲解语音并返回播放地址；已生成过则服务端直接返回既有地址
-export async function requestSpeech(messageId: number): Promise<{ url: string }> {
+// 生成讲解语音（幂等：已有版本直接返回），返回该消息的语音版本
+export async function requestSpeech(messageId: number): Promise<{ versions: SpeechVersion[] }> {
   const resp = await fetch(`/api/messages/${messageId}/speech`, { method: 'POST' })
   if (!resp.ok) {
     const detail = await resp.json().catch(() => null)
@@ -143,7 +151,7 @@ export interface AnimTask {
   video_url?: string
 }
 
-// 为解答创建动画渲染任务，返回任务 ID，进度经 fetchTask 轮询
+// 为解答创建一次全新的动画渲染任务，返回任务 ID，进度经 fetchTask 轮询
 export async function requestAnimation(messageId: number): Promise<{ task_id: number }> {
   const resp = await fetch(`/api/messages/${messageId}/animation`, { method: 'POST' })
   if (!resp.ok) {
@@ -170,4 +178,16 @@ export async function fetchLatestTask(messageId: number): Promise<AnimTask> {
     throw new Error(detail?.detail ?? `查询任务失败：HTTP ${resp.status}`)
   }
   return resp.json()
+}
+
+// 删除一次动画任务及其成片
+export async function deleteTask(taskId: number): Promise<void> {
+  const resp = await fetch(`/api/tasks/${taskId}`, { method: 'DELETE' })
+  if (!resp.ok) throw new Error(`删除动画失败：HTTP ${resp.status}`)
+}
+
+// 删除会话及其全部关联数据
+export async function deleteSession(sessionId: string): Promise<void> {
+  const resp = await fetch(`/api/sessions/${sessionId}`, { method: 'DELETE' })
+  if (!resp.ok) throw new Error(`删除会话失败：HTTP ${resp.status}`)
 }

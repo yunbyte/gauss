@@ -281,12 +281,14 @@ textarea {
   background: #e7edf6;
   color: var(--color-text);
   border-radius: 8px;
-  /* 与发送按钮同规格（同内边距同字号）；两字标签经字距与缩进均匀分布 */
-  padding: 0.32rem 1rem;
+  /* 与发送按钮同尺寸（同宽同高）；两字标签经字距与缩进均匀分布 */
+  width: 3.9rem;
+  padding: 0.32rem 0;
+  text-align: center;
   cursor: pointer;
   font-size: 0.88rem;
-  letter-spacing: 0.4em;
-  text-indent: 0.4em;
+  letter-spacing: 0.35em;
+  text-indent: 0.35em;
 }
 
 .tool-btn:hover:not(:disabled) {
@@ -320,9 +322,12 @@ textarea {
 .send-btn {
   background: #2563eb;
   color: #fff;
-  border: none;
+  /* 透明边框与图片/截图按钮对齐，保证三者同宽同高 */
+  border: 1px solid transparent;
   border-radius: 8px;
-  padding: 0.32rem 1rem;
+  width: 3.9rem;
+  padding: 0.32rem 0;
+  text-align: center;
   cursor: pointer;
   font-size: 0.88rem;
 }

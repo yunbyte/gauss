@@ -2,15 +2,21 @@
 
 改写用非流式调用（文本短、一次返回）。模型按要求输出 JSON 字符串
 数组；解析失败时退回按空行分段，保证改写环节不阻断语音生成。
+办公代理偶发瞬断会让请求长时间挂起，这里带显式超时与重试。
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 
 from app.agent.prompts import SPEECH_SYSTEM_PROMPT
 from app.llm.client import get_client
+
+# 单次请求超时与重试次数
+CALL_TIMEOUT_SECONDS = 60
+CALL_RETRIES = 3
 
 
 def normalize_reading(text: str) -> str:
@@ -45,15 +51,27 @@ def parse_segments(text: str) -> list[str]:
 async def rewrite_speech(content: str, model_alias: str | None = None) -> list[str]:
     """解题 Markdown 转口播稿分段列表。"""
     client, model = get_client(model_alias)
-    response = await client.chat.completions.create(
-        model=model,
-        messages=[
-            {"role": "system", "content": SPEECH_SYSTEM_PROMPT},
-            {"role": "user", "content": content},
-        ],
-    )
-    raw = response.choices[0].message.content or ""
-    segments = parse_segments(raw)
-    if not segments:
-        raise ValueError("口播稿改写结果为空")
-    return segments
+    messages = [
+        {"role": "system", "content": SPEECH_SYSTEM_PROMPT},
+        {"role": "user", "content": content},
+    ]
+    last_error: Exception | None = None
+    for attempt in range(CALL_RETRIES):
+        try:
+            response = await asyncio.wait_for(
+                client.chat.completions.create(
+                    model=model,
+                    messages=messages,
+                    timeout=CALL_TIMEOUT_SECONDS,
+                ),
+                timeout=CALL_TIMEOUT_SECONDS + 10,
+            )
+            raw = response.choices[0].message.content or ""
+            segments = parse_segments(raw)
+            if not segments:
+                raise ValueError("口播稿改写结果为空")
+            return segments
+        except Exception as exc:  # noqa: BLE001 网络类失败重试
+            last_error = exc
+            await asyncio.sleep(2 * (attempt + 1))
+    raise ValueError(f"口播稿改写失败（已重试 {CALL_RETRIES} 次）：{last_error}")

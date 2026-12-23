@@ -12,7 +12,8 @@ import json
 import re
 
 from app.agent.prompts import SPEECH_SYSTEM_PROMPT
-from app.llm.client import get_client
+from app.llm.client import get_client, route_options
+from app.llm.responses import complete_text
 
 # 单次请求超时与重试次数
 CALL_TIMEOUT_SECONDS = 60
@@ -51,6 +52,7 @@ def parse_segments(text: str) -> list[str]:
 async def rewrite_speech(content: str, model_alias: str | None = None) -> list[str]:
     """解题 Markdown 转口播稿分段列表。"""
     client, model = get_client(model_alias)
+    style, extra_params = route_options(model_alias)
     messages = [
         {"role": "system", "content": SPEECH_SYSTEM_PROMPT},
         {"role": "user", "content": content},
@@ -58,15 +60,19 @@ async def rewrite_speech(content: str, model_alias: str | None = None) -> list[s
     last_error: Exception | None = None
     for attempt in range(CALL_RETRIES):
         try:
-            response = await asyncio.wait_for(
-                client.chat.completions.create(
+            if style == "responses":
+                call = complete_text(client, model, messages, extra_params)
+            else:
+                call = client.chat.completions.create(
                     model=model,
                     messages=messages,
                     timeout=CALL_TIMEOUT_SECONDS,
-                ),
+                )
+            response = await asyncio.wait_for(
+                call,
                 timeout=CALL_TIMEOUT_SECONDS + 10,
             )
-            raw = response.choices[0].message.content or ""
+            raw = response if isinstance(response, str) else (response.choices[0].message.content or "")
             segments = parse_segments(raw)
             if not segments:
                 raise ValueError("口播稿改写结果为空")

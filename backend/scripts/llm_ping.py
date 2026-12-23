@@ -13,7 +13,8 @@ import argparse
 import asyncio
 
 from app.config import settings
-from app.llm.client import get_client
+from app.llm.client import get_client, route_options
+from app.llm.responses import complete_text
 
 
 def main() -> None:
@@ -30,9 +31,13 @@ def main() -> None:
 
     async def chat() -> str:
         client, model = get_client(args.chat)
+        style, extra_params = route_options(args.chat)
+        messages = [{"role": "user", "content": args.message}]
+        if style == "responses":
+            return await complete_text(client, model, messages, extra_params)
         response = await client.chat.completions.create(
             model=model,
-            messages=[{"role": "user", "content": args.message}],
+            messages=messages,
         )
         return response.choices[0].message.content or ""
 

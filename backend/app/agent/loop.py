@@ -18,14 +18,19 @@ from app.agent.tool_schema import (
     TOOL_LABELS,
     execute_tool,
 )
+from app.llm.responses import stream_round
 
 
-async def agent_events(client, model: str, messages: list) -> AsyncIterator[dict]:
+async def agent_events(
+    client, model: str, messages: list, style: str = "chat", params: dict | None = None
+) -> AsyncIterator[dict]:
     """跑完整智能体循环，产出与 solve_stream 同形的事件字典。
 
     正文经 delta 事件透出；工具调用经 tool 事件透出（含中文标签
     与结果摘要）。循环结束是正常返回；全部失败路径由调用方的
-    异常处理兜底转成 error 事件。
+    异常处理兜底转成 error 事件。style 决定每轮流式调用的接口
+    风格，responses 风格的格式转换在 app.llm.responses 内完成，
+    循环内部维护的消息列表始终是 chat 格式。
     """
     verify_failures = 0
     for round_index in range(MAX_TOOL_ROUNDS + 1):
@@ -33,32 +38,47 @@ async def agent_events(client, model: str, messages: list) -> AsyncIterator[dict
         tools = None
         if round_index < MAX_TOOL_ROUNDS and verify_failures < MAX_VERIFY_FAILURES:
             tools = TOOLS
-        stream = await client.chat.completions.create(
-            model=model, messages=messages, stream=True, tools=tools
-        )
         content = ""
         calls: dict[int, dict] = {}
-        finish_reason = None
-        async for chunk in stream:
-            if not chunk.choices:
-                continue
-            choice = chunk.choices[0]
-            delta = choice.delta
-            if delta.content:
-                content += delta.content
-                yield {"event": "delta", "data": {"text": delta.content}}
-            for fragment in getattr(delta, "tool_calls", None) or []:
-                slot = calls.setdefault(fragment.index, {"id": "", "name": "", "args": ""})
-                if fragment.id:
-                    slot["id"] = fragment.id
-                if fragment.function and fragment.function.name:
-                    slot["name"] = fragment.function.name
-                if fragment.function and fragment.function.arguments:
-                    slot["args"] += fragment.function.arguments
-            if choice.finish_reason:
-                finish_reason = choice.finish_reason
-        if finish_reason != "tool_calls" or not calls:
-            return
+        if style == "responses":
+            calls_list: list[dict] = []
+            async for event in stream_round(client, model, messages, tools, params):
+                if event["type"] == "delta":
+                    content += event["text"]
+                    yield {"event": "delta", "data": {"text": event["text"]}}
+                elif event["type"] == "calls":
+                    calls_list = event["calls"]
+            calls = {
+                index: {"id": call["id"], "name": call["name"], "args": call["arguments"]}
+                for index, call in enumerate(calls_list)
+            }
+            if not calls:
+                return
+        else:
+            stream = await client.chat.completions.create(
+                model=model, messages=messages, stream=True, tools=tools, **(params or {})
+            )
+            finish_reason = None
+            async for chunk in stream:
+                if not chunk.choices:
+                    continue
+                choice = chunk.choices[0]
+                delta = choice.delta
+                if delta.content:
+                    content += delta.content
+                    yield {"event": "delta", "data": {"text": delta.content}}
+                for fragment in getattr(delta, "tool_calls", None) or []:
+                    slot = calls.setdefault(fragment.index, {"id": "", "name": "", "args": ""})
+                    if fragment.id:
+                        slot["id"] = fragment.id
+                    if fragment.function and fragment.function.name:
+                        slot["name"] = fragment.function.name
+                    if fragment.function and fragment.function.arguments:
+                        slot["args"] += fragment.function.arguments
+                if choice.finish_reason:
+                    finish_reason = choice.finish_reason
+            if finish_reason != "tool_calls" or not calls:
+                return
         messages.append(
             {
                 "role": "assistant",

@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 
 from app.agent.loop import agent_events
 from app.agent.prompts import SOLVE_SYSTEM_PROMPT
-from app.llm.client import get_client
+from app.llm.client import get_client, route_options
 from app.kb import service
 from app.ocr.engine import recognize
 from app.store import db
@@ -223,10 +223,11 @@ async def solve_stream(
             {"role": "user", "content": build_user_content(question, ocr_markdown, image_data_url)}
         )
         client, model = get_client(model_alias)
+        style, extra_params = route_options(model_alias)
         yield _event("stage", stage="solve", status="running", label="模型求解中", model=model)
         # 智能体循环：正文累积为最终解答，工具轮次之间的过渡正文不算数
         buffer = ""
-        async for ev in agent_events(client, model, messages):
+        async for ev in agent_events(client, model, messages, style=style, params=extra_params):
             if ev["event"] == "tool":
                 buffer = ""
             elif ev["event"] == "delta":

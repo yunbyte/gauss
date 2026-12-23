@@ -22,7 +22,7 @@ from sympy import simplify, sympify
 from app.agent.loop import agent_events
 from app.agent.prompts import SOLVE_SYSTEM_PROMPT
 from app.agent.solver import build_user_content
-from app.llm.client import get_client
+from app.llm.client import get_client, route_options
 from app.ocr.engine import recognize
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -156,6 +156,7 @@ async def solve_one(
     这里重试至多 3 次。
     """
     client, model = get_client(alias)
+    style, extra_params = route_options(alias)
     ocr_markdown = None
     image_data_url = None
     if image_path:
@@ -177,7 +178,7 @@ async def solve_one(
         tools: list[str] = []
         started = time.monotonic()
         try:
-            async for ev in agent_events(client, model, messages):
+            async for ev in agent_events(client, model, messages, style=style, params=extra_params):
                 if ev["event"] == "tool":
                     buffer = ""
                     tools.append(f'{ev["data"]["label"]}：{ev["data"]["summary"]}')

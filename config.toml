@@ -1,5 +1,10 @@
 # 模型配置。密钥不放在这里，部署时经根目录 secrets.json 提供。
 # 默认模型暂用 gpt-4o：glm-4.6v-flash 免费档限流中，缓解后改回即可。
+#
+# 接口风格两种，都在提供商上声明，模型条目可用 api_style 覆盖：
+# - chat        传统对话补全接口，全部提供商的通用路径
+# - responses   新一代接口，推理模型带工具调用（如 gpt-6.3-astra）只能走它
+# params 是附加到该模型每次请求的额外参数。
 
 default_model = "gpt-4o"
 
@@ -13,20 +18,50 @@ model = "glm-4.6v-flash"
 provider = "glm"
 model = "glm-4.6v"
 
+# 智谱 Responses 接口入口与 chat 不同，单独一个提供商
+[models."glm-5.4"]
+provider = "glm-responses"
+model = "glm-5.4"
+
 [models."gpt-4o"]
 provider = "openai"
 model = "gpt-4o"
 
-[models."qwen3-vl-max"]
-provider = "qwen"
-model = "qwen3-vl-max"
+[models."gpt-5.5"]
+provider = "openai"
+model = "gpt-5.5"
+
+# 带推理模型在 chat 接口上工具调用与默认推理档冲突，须显式关掉推理
+[models."gpt-6-sol"]
+provider = "openai"
+model = "gpt-6-sol"
+params = { reasoning_effort = "none" }
+
+# 旗舰：chat 接口不允许推理与工具并存，只能走 responses
+[models."gpt-6.3-astra"]
+provider = "openai"
+model = "gpt-6.3-astra"
+api_style = "responses"
+
+# DeepSeek 的 responses 与 chat 同址；密钥未配置前前端不显示
+[models."deepseek-v4-pro"]
+provider = "deepseek"
+model = "deepseek-v4-pro"
 
 # 提供商：全部经 OpenAI 兼容接口访问。
 [providers.glm]
 base_url = "https://open.bigmodel.cn/api/paas/v4"
+
+[providers.glm-responses]
+base_url = "https://open.bigmodel.cn/api/v1"
+api_style = "responses"
 
 [providers.openai]
 base_url = "https://api.openai.com/v1"
 
 [providers.qwen]
 base_url = "https://dashscope.aliyuncs.com/compatible-mode/v1"
+
+[providers.deepseek]
+base_url = "https://api.deepseek.com"
+api_style = "responses"

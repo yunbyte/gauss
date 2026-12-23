@@ -9,7 +9,8 @@ from __future__ import annotations
 import re
 
 from app.agent.prompts import ANIM_REPAIR_INSTRUCTION, ANIM_SYSTEM_PROMPT
-from app.llm.client import get_client
+from app.llm.client import get_client, route_options
+from app.llm.responses import complete_text
 
 SCENE_CLASS = "GaussAnim"
 
@@ -41,30 +42,40 @@ def validate_scene_code(code: str) -> str:
     return code
 
 
+async def _complete_code(messages: list[dict], model_alias: str | None) -> str:
+    """按别名跑一次非流式生成，接口风格跟随模型配置。"""
+    client, model = get_client(model_alias)
+    style, extra_params = route_options(model_alias)
+    if style == "responses":
+        raw = await complete_text(client, model, messages, extra_params)
+    else:
+        response = await client.chat.completions.create(model=model, messages=messages)
+        raw = response.choices[0].message.content or ""
+    return raw
+
+
 async def generate_anim_script(content: str, model_alias: str | None = None) -> str:
     """按解答内容生成完整 Manim 脚本代码。"""
-    client, model = get_client(model_alias)
-    response = await client.chat.completions.create(
-        model=model,
-        messages=[
+    raw = await _complete_code(
+        [
             {"role": "system", "content": ANIM_SYSTEM_PROMPT},
             {"role": "user", "content": content},
         ],
+        model_alias,
     )
-    return validate_scene_code(strip_fences(response.choices[0].message.content or ""))
+    return validate_scene_code(strip_fences(raw))
 
 
 async def revise_anim_script(
     content: str, previous_code: str, error: str, model_alias: str | None = None
 ) -> str:
     """渲染失败后的修复重生成：原解答、旧代码与报错一并回传。"""
-    client, model = get_client(model_alias)
     prompt = ANIM_REPAIR_INSTRUCTION.format(content=content, code=previous_code, error=error)
-    response = await client.chat.completions.create(
-        model=model,
-        messages=[
+    raw = await _complete_code(
+        [
             {"role": "system", "content": ANIM_SYSTEM_PROMPT},
             {"role": "user", "content": prompt},
         ],
+        model_alias,
     )
-    return validate_scene_code(strip_fences(response.choices[0].message.content or ""))
+    return validate_scene_code(strip_fences(raw))

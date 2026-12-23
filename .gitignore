@@ -27,3 +27,4 @@ docs/
 
 # 语音引擎的本地 BERT 权重，体积大不入库
 backend/vendor/models/
+data/kb/

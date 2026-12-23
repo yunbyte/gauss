@@ -1,7 +1,7 @@
 """解题编排：OCR、双通道消息组装、历史注入、题库复用与持久化，产出 SSE 事件序列。
 
 带会话的正式链路：题库三段式（精确命中重放 → 相似解法注入 few-shot →
-实时生成并回写）→ 持久化最终解答。无会话的调试链路同样享受缓存，
+实时生成并回写）→ 知识库参考资料注入 → 持久化最终解答。无会话的调试链路同样享受缓存，
 但不落会话消息。追问轮次依赖会话上下文，不参与复用。
 """
 
@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from app.agent.loop import agent_events
 from app.agent.prompts import SOLVE_SYSTEM_PROMPT
 from app.llm.client import get_client
+from app.kb import service
 from app.ocr.engine import recognize
 from app.store import db
 from app.store.similarity import question_key
@@ -106,6 +107,10 @@ def _reuse_enabled() -> bool:
     return os.environ.get("GAUSS_REUSE", "1") != "0"
 
 
+def _kb_enabled() -> bool:
+    return os.environ.get("GAUSS_KB", "1") != "0"
+
+
 async def solve_stream(
     question: str,
     image_bytes: bytes | None,
@@ -158,6 +163,7 @@ async def solve_stream(
                     message_id=answer_id,
                     model=cached["model"],
                     reused=True,
+                    kb_used=False,
                 )
                 return
 
@@ -191,6 +197,28 @@ async def solve_stream(
                         ),
                     },
                 )
+        # 知识库检索：与复用无关，每轮解题都尝试注入参考资料
+        kb_used = False
+        if _kb_enabled():
+            try:
+                kb_refs = service.retrieve(search_text)
+            except Exception:  # noqa: BLE001 检索失败不阻断解题
+                kb_refs = []
+            if kb_refs:
+                kb_used = True
+                refs = "\n\n".join(
+                    f"【参考资料{index}】{item['text'][:800]}"
+                    for index, item in enumerate(kb_refs, 1)
+                )
+                messages.append(
+                    {
+                        "role": "system",
+                        "content": (
+                            "以下是知识库中检索到的参考资料，仅供引用；资料与题目无关的"
+                            "部分直接忽略，数字与条件一律以当前题目为准：\n\n" + refs
+                        ),
+                    }
+                )
         messages.append(
             {"role": "user", "content": build_user_content(question, ocr_markdown, image_data_url)}
         )
@@ -214,5 +242,10 @@ async def solve_stream(
         yield _event("error", message=str(exc))
         return
     yield _event(
-        "done", session_id=session_id, message_id=answer_id, model=model, reused=False
+        "done",
+        session_id=session_id,
+        message_id=answer_id,
+        model=model,
+        reused=False,
+        kb_used=kb_used,
     )

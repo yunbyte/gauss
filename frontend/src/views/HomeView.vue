@@ -4,14 +4,16 @@
 // 按会话与消息 ID 键控：切换会话重建消息列表后状态不丢，任务在后端
 // 继续跑，切回来能看到进行中或已完成的结果。语音与动画是多版本
 // 模型：每次生成新增一版，历史版本折叠可回看，可单独删除。
-import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import ChatInput from '@/components/ChatInput.vue'
 import DotsMenu from '@/components/DotsMenu.vue'
 import MdRender from '@/components/MdRender.vue'
 import {
   createSession,
+  deleteKbDocument,
   deleteSession as deleteSessionApi,
   deleteTask,
+  fetchKbDocuments,
   fetchModels,
   fetchTask,
   getSession,
@@ -19,7 +21,9 @@ import {
   requestAnimation,
   requestSpeech,
   solveStream,
+  uploadKbDocument,
   type AnimTask,
+  type KbDocument,
   type ModelInfo,
   type SessionInfo,
   type SpeechVersion,
@@ -33,6 +37,7 @@ interface ChatMessage {
   id?: number
   imageUrl?: string
   reused?: boolean
+  kbUsed?: boolean
   error?: string
 }
 
@@ -236,6 +241,7 @@ async function onSend(payload: ChatSendPayload) {
           job.streaming = false
           job.model = ev.data.model
           job.reused = ev.data.reused
+          job.kb_used = ev.data.kb_used
           job.messageId = ev.data.message_id ?? undefined
         } else if (ev.event === 'error') {
           job.error = ev.data.message
@@ -258,6 +264,7 @@ async function onSend(payload: ChatSendPayload) {
           // 复用标记只随 done 事件到达，落库消息没有该字段，完成后补标到对应消息
           const doneMsg = messages.value.find((m) => m.id === job.messageId)
           if (doneMsg && job.reused) doneMsg.reused = true
+          if (doneMsg && job.kb_used) doneMsg.kbUsed = true
         }
       } catch {
         // 同步失败时兜底：用完成数据补一条，保证按钮可用
@@ -396,6 +403,77 @@ async function removeAnim(msg: ChatMessage, task: AnimTask) {
   jobs.animTasksByMessage.set(msg.id, ids)
   jobs.anims.delete(task.id)
 }
+
+// ---------- 知识库面板：上传、列表与解析状态轮询 ----------
+const kbOpen = ref(false)
+const kbDocs = ref<KbDocument[]>([])
+const kbError = ref('')
+const kbUploading = ref(false)
+const kbFileInput = ref<HTMLInputElement | null>(null)
+let kbTimer: number | undefined
+
+function kbStatusText(doc: KbDocument): string {
+  if (doc.status === 'failed') return doc.error ? `解析失败：${doc.error}` : '解析失败'
+  if (doc.status === 'parsing') return '解析中……'
+  if (doc.status === 'pending') return '排队中……'
+  return `已就绪 · ${doc.chunk_count} 块`
+}
+
+async function refreshKb(): Promise<void> {
+  try {
+    kbDocs.value = await fetchKbDocuments()
+  } catch (e) {
+    kbError.value = e instanceof Error ? e.message : '获取知识库列表失败'
+  }
+}
+
+function openKb(): void {
+  kbOpen.value = true
+  kbError.value = ''
+  void refreshKb()
+  window.clearInterval(kbTimer)
+  kbTimer = window.setInterval(() => {
+    // 有文档在解析才轮询；全部就绪后停止
+    if (kbDocs.value.some((d) => d.status === 'pending' || d.status === 'parsing')) {
+      void refreshKb()
+    }
+  }, 1500)
+}
+
+function closeKb(): void {
+  kbOpen.value = false
+  window.clearInterval(kbTimer)
+}
+
+async function onKbUpload(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement
+  const files = Array.from(input.files ?? [])
+  input.value = ''
+  if (!files.length) return
+  kbError.value = ''
+  kbUploading.value = true
+  try {
+    for (const file of files) {
+      await uploadKbDocument(file)
+    }
+    await refreshKb()
+  } catch (e) {
+    kbError.value = e instanceof Error ? e.message : '上传失败'
+  } finally {
+    kbUploading.value = false
+  }
+}
+
+async function removeKbDoc(doc: KbDocument): Promise<void> {
+  try {
+    await deleteKbDocument(doc.id)
+    await refreshKb()
+  } catch (e) {
+    kbError.value = e instanceof Error ? e.message : '删除失败'
+  }
+}
+
+onUnmounted(() => window.clearInterval(kbTimer))
 </script>
 
 <template>
@@ -406,6 +484,7 @@ async function removeAnim(msg: ChatMessage, task: AnimTask) {
         <p class="brand-sub">中学数学题解答助手</p>
       </div>
       <button type="button" class="new-btn" @click="newSession">＋ 新会话</button>
+      <button type="button" class="new-btn" @click="openKb">知识库</button>
       <ul class="session-list">
         <li v-if="!sessions.length" class="session-empty">暂无会话</li>
         <li
@@ -420,6 +499,38 @@ async function removeAnim(msg: ChatMessage, task: AnimTask) {
       </ul>
     </aside>
 
+    <div v-if="kbOpen" class="kb-overlay" @click.self="closeKb">
+      <div class="kb-panel">
+        <div class="kb-head">
+          <h2>知识库</h2>
+          <div class="kb-actions">
+            <input
+              ref="kbFileInput"
+              type="file"
+              multiple
+              accept=".pdf,.png,.jpg,.jpeg,.txt,.md"
+              hidden
+              @change="onKbUpload"
+            />
+            <button type="button" class="speech-btn" :disabled="kbUploading" @click="kbFileInput?.click()">
+              {{ kbUploading ? '上传中……' : '上传文档' }}
+            </button>
+            <button type="button" class="speech-btn" @click="closeKb">关闭</button>
+          </div>
+        </div>
+        <p class="kb-hint">支持 PDF、图片与 TXT/Markdown；单文件不超过 20MB，PDF 不超过 30 页。解析完成后，解题时会自动检索并引用相关内容。</p>
+        <p v-if="kbError" class="error">{{ kbError }}</p>
+        <ul class="kb-list">
+          <li v-for="d in kbDocs" :key="d.id">
+            <span class="kb-name" :title="d.filename">{{ d.filename }}</span>
+            <span class="kb-status" :class="{ failed: d.status === 'failed' }">{{ kbStatusText(d) }}</span>
+            <button type="button" class="speech-btn" @click="removeKbDoc(d)">删除</button>
+          </li>
+        </ul>
+        <p v-if="!kbDocs.length" class="kb-empty">还没有文档，上传后解题时会自动检索并引用相关内容。</p>
+      </div>
+    </div>
+
     <section class="chat">
       <section ref="listEl" class="messages">
         <div v-if="!messages.length && !activeSolveJob" class="empty">
@@ -433,6 +544,7 @@ async function removeAnim(msg: ChatMessage, task: AnimTask) {
           <div v-else-if="msg.role === 'assistant'" class="bubble assistant-bubble">
             <MdRender v-if="msg.text" :source="msg.text" />
             <p v-if="msg.reused" class="reused-tag">♻ 已复用题库解答</p>
+            <p v-if="msg.kbUsed" class="reused-tag kb-tag">📚 已参考知识库</p>
 
             <div v-if="msg.id && msg.text" class="speech-row">
               <button
@@ -536,6 +648,7 @@ async function removeAnim(msg: ChatMessage, task: AnimTask) {
             </ul>
             <p v-if="activeSolveJob.error" class="error">{{ activeSolveJob.error }}</p>
             <p v-if="activeSolveJob.reused" class="reused-tag">♻ 已复用题库解答</p>
+            <p v-if="activeSolveJob.kb_used" class="reused-tag kb-tag">📚 已参考知识库</p>
             <MdRender
               v-if="activeSolveJob.text"
               :source="activeSolveJob.streaming ? activeSolveJob.text + ' ▍' : activeSolveJob.text"
@@ -884,5 +997,76 @@ async function removeAnim(msg: ChatMessage, task: AnimTask) {
   .sidebar {
     display: none;
   }
+}
+
+/* ---------- 知识库面板 ---------- */
+.kb-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+}
+.kb-panel {
+  width: min(46rem, 92vw);
+  max-height: 80vh;
+  overflow: auto;
+  background: #fff;
+  border-radius: 14px;
+  padding: 1.2rem 1.4rem;
+  box-shadow: 0 18px 50px rgba(15, 23, 42, 0.25);
+}
+.kb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.kb-head h2 {
+  font-size: 1.15rem;
+  color: #2c3e50;
+}
+.kb-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+.kb-hint {
+  font-size: 0.82rem;
+  color: #7a8699;
+  margin: 0.6rem 0;
+}
+.kb-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.kb-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px dashed #e3e9f2;
+}
+.kb-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kb-status {
+  font-size: 0.82rem;
+  color: #5b8a3c;
+}
+.kb-status.failed {
+  color: #b03a3a;
+}
+.kb-empty {
+  font-size: 0.85rem;
+  color: #9aa5b5;
+}
+.kb-tag {
+  color: #7a5aa0;
 }
 </style>

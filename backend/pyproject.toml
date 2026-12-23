@@ -32,6 +32,7 @@ dependencies = [
     "eng-to-ipa>=0.0.2",
     "unidecode>=1.4.0",
     "manim>=0.22.1",
+    "pypdfium2>=5.15.2",
 ]
 
 [dependency-groups]

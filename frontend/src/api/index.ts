@@ -51,6 +51,7 @@ export type SolveEvent =
         message_id: number | null
         model: string
         reused?: boolean
+        kb_used?: boolean
       }
     }
   | { event: 'error'; data: { message: string } }
@@ -190,4 +191,40 @@ export async function deleteTask(taskId: number): Promise<void> {
 export async function deleteSession(sessionId: string): Promise<void> {
   const resp = await fetch(`/api/sessions/${sessionId}`, { method: 'DELETE' })
   if (!resp.ok) throw new Error(`删除会话失败：HTTP ${resp.status}`)
+}
+
+// ---------- 知识库 ----------
+
+export interface KbDocument {
+  id: string
+  filename: string
+  file_type: string
+  size: number
+  status: 'pending' | 'parsing' | 'ready' | 'failed'
+  error?: string
+  markdown?: string
+  chunk_count: number
+  created_at: string
+}
+
+export async function uploadKbDocument(file: File): Promise<KbDocument> {
+  const form = new FormData()
+  form.append('file', file)
+  const resp = await fetch('/api/kb/documents', { method: 'POST', body: form })
+  if (!resp.ok) {
+    const detail = await resp.json().catch(() => null)
+    throw new Error(detail?.detail ?? `上传失败：HTTP ${resp.status}`)
+  }
+  return resp.json()
+}
+
+export async function fetchKbDocuments(): Promise<KbDocument[]> {
+  const resp = await fetch('/api/kb/documents')
+  if (!resp.ok) throw new Error(`获取知识库列表失败：HTTP ${resp.status}`)
+  return resp.json()
+}
+
+export async function deleteKbDocument(id: string): Promise<void> {
+  const resp = await fetch(`/api/kb/documents/${id}`, { method: 'DELETE' })
+  if (!resp.ok) throw new Error(`删除失败：HTTP ${resp.status}`)
 }

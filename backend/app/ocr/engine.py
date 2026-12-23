@@ -33,6 +33,9 @@ def _get_engine():
     文档方向分类与弯曲矫正两个预处理模型关闭：输入来自前端，
     压缩阶段已按 EXIF 摆正方向，且这两个模型在部分图片上会触发
     推理崩溃，关闭后也省去两次模型前向。
+
+    设备不在这里指定，交给 paddlex 按默认规则选择，装的是 CPU 版
+    paddle 就走 CPU，换装 GPU 版即自动走 GPU，代码无需区分。
     """
     global _ENGINE
     if _ENGINE is None:

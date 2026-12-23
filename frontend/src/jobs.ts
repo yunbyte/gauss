@@ -19,6 +19,7 @@ export interface SolveJob {
   error?: string
   model?: string
   reused?: boolean
+  kb_used?: boolean
   messageId?: number
 }
 

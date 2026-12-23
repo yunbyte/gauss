@@ -41,3 +41,19 @@ def similarity(left: str, right: str) -> float:
     dot = sum(a[k] * b[k] for k in common)
     norm = (sum(v * v for v in a.values()) ** 0.5) * (sum(v * v for v in b.values()) ** 0.5)
     return dot / norm if norm else 0.0
+
+
+def containment(query: str, text: str) -> float:
+    """查询词面在文本中的包含度，范围 0 到 1。
+
+    知识块通常远长于题目，余弦相似度会被块长稀释；这里改算查询
+    侧二元组有多少落在块里，衡量「题目的词面有多少命中了块」，
+    适合短查询对长文本的检索场景。
+    """
+    if not query.strip() or not text.strip():
+        return 0.0
+    a, b = _bigrams(query), _bigrams(text)
+    if not a:
+        return 0.0
+    hit = sum(min(n, b.get(k, 0)) for k, n in a.items())
+    return hit / sum(a.values())

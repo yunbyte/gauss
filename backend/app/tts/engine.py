@@ -1,8 +1,9 @@
 """语音合成引擎：口播稿分段转单个 wav 文件。
 
-MeloTTS 中文模型，CPU 推理，懒加载并钉在单线程执行器上（与 OCR
-同款模式，模型加载与推理都不允许跨线程并发）。分段音频按序拼接，
-段间插 0.4 秒静音，产物是单个 wav。
+MeloTTS 中文模型，推理设备自动选择，有可用 CUDA 时用 GPU，否则
+回落 CPU；懒加载并钉在单线程执行器上（与 OCR 同款模式，模型加载
+与推理都不允许跨线程并发）。分段音频按序拼接，段间插 0.4 秒静音，
+产物是单个 wav。
 """
 
 from __future__ import annotations
@@ -38,12 +39,16 @@ _MODEL = None
 
 
 def _get_model():
-    """懒加载 MeloTTS 中文模型。首次调用触发 HuggingFace 模型下载。"""
+    """懒加载 MeloTTS 中文模型。首次调用触发 HuggingFace 模型下载。
+
+    device 传 auto 由 MeloTTS 自选：有 CUDA 用 GPU，无 GPU 回落 CPU，
+    同一份代码在两类机器上都能跑。
+    """
     global _MODEL
     if _MODEL is None:
         from melo.api import TTS
 
-        _MODEL = TTS(language="ZH", device="cpu")
+        _MODEL = TTS(language="ZH", device="auto")
     return _MODEL
 
 

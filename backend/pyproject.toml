@@ -33,6 +33,7 @@ dependencies = [
     "unidecode>=1.4.0",
     "manim>=0.22.1",
     "pypdfium2>=5.15.2",
+    "numpy>=2.3.5",
 ]
 
 [dependency-groups]

@@ -11,6 +11,9 @@ import tempfile
 from pathlib import Path
 
 os.environ.setdefault("GAUSS_DATA", tempfile.mkdtemp(prefix="gauss-test-data-"))
+# 测试默认不加载真实嵌入模型（权重不在测试环境保证存在）；需要向量
+# 的用例自行 monkeypatch embedder 或直接给 db.search_kb_chunks 传向量
+os.environ.setdefault("GAUSS_EMBED", "0")
 
 _cfg_dir = Path(tempfile.mkdtemp(prefix="gauss-test-cfg-"))
 (_cfg_dir / "config.toml").write_text(

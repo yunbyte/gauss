@@ -43,6 +43,7 @@ export type SolveEvent =
         model: string
         reused?: boolean
         kb_used?: boolean
+        kb_refs?: KbRef[]
       }
     }
   | { event: 'error'; data: { message: string } }
@@ -169,21 +170,59 @@ export async function deleteSession(sessionId: string): Promise<void> {
 
 // ---------- 知识库 ----------
 
+// 回答下方展示的引用来源：文档名 + 题号或标题
+export interface KbRef {
+  document: string
+  locator: string
+  kind: 'question' | 'answer' | 'section'
+}
+
+// 文档类型与状态由后端核对流程定义：
+// 状态流转 pending → parsing → review（待核对）→ indexing → ready，任一步可 failed
 export interface KbDocument {
   id: string
   filename: string
   file_type: string
   size: number
-  status: 'pending' | 'parsing' | 'ready' | 'failed'
+  status: 'pending' | 'parsing' | 'review' | 'indexing' | 'ready' | 'failed'
   error?: string
   markdown?: string
+  doc_kind?: 'paper' | 'answer' | 'notes'
+  pages?: number
+  answer_doc_id?: string | null
+  answer_filename?: string | null
   chunk_count: number
   created_at: string
 }
 
-export async function uploadKbDocument(file: File): Promise<KbDocument> {
+// 核对页的一个块；suspicious 是服务端算好的可疑原因列表
+export interface KbChunk {
+  seq: number
+  kind: string
+  q_from: number | null
+  q_to: number | null
+  title: string
+  page_from: number | null
+  page_to: number | null
+  text: string
+  suspicious: string[]
+}
+
+export interface KbReview {
+  id: string
+  filename: string
+  file_type: string
+  doc_kind: string
+  status: string
+  pages: number
+  suspicious_count: number
+  chunks: KbChunk[]
+}
+
+export async function uploadKbDocument(file: File, pages = ''): Promise<KbDocument> {
   const form = new FormData()
   form.append('file', file)
+  if (pages) form.append('pages', pages)
   const resp = await fetch('/api/kb/documents', { method: 'POST', body: form })
   if (!resp.ok) {
     const detail = await resp.json().catch(() => null)
@@ -196,6 +235,78 @@ export async function fetchKbDocuments(): Promise<KbDocument[]> {
   const resp = await fetch('/api/kb/documents')
   if (!resp.ok) throw new Error(`获取知识库列表失败：HTTP ${resp.status}`)
   return resp.json()
+}
+
+export async function fetchKbReview(id: string): Promise<KbReview> {
+  const resp = await fetch(`/api/kb/documents/${id}/review`)
+  if (!resp.ok) {
+    const detail = await resp.json().catch(() => null)
+    throw new Error(detail?.detail ?? `获取核对数据失败：HTTP ${resp.status}`)
+  }
+  return resp.json()
+}
+
+export async function putKbChunks(id: string, chunks: KbChunk[]): Promise<KbReview> {
+  const resp = await fetch(`/api/kb/documents/${id}/chunks`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ chunks }),
+  })
+  if (!resp.ok) {
+    const detail = await resp.json().catch(() => null)
+    throw new Error(detail?.detail ?? `保存修改失败：HTTP ${resp.status}`)
+  }
+  return resp.json()
+}
+
+export async function resplitKbDocument(id: string, docKind: string): Promise<KbReview> {
+  const resp = await fetch(`/api/kb/documents/${id}/resplit`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ doc_kind: docKind }),
+  })
+  if (!resp.ok) {
+    const detail = await resp.json().catch(() => null)
+    throw new Error(detail?.detail ?? `重新切分失败：HTTP ${resp.status}`)
+  }
+  return resp.json()
+}
+
+export async function confirmKbDocument(id: string): Promise<KbDocument> {
+  const resp = await fetch(`/api/kb/documents/${id}/confirm`, { method: 'POST' })
+  if (!resp.ok) {
+    const detail = await resp.json().catch(() => null)
+    throw new Error(detail?.detail ?? `确认入库失败：HTTP ${resp.status}`)
+  }
+  return resp.json()
+}
+
+export async function reopenKbDocument(id: string): Promise<KbReview> {
+  const resp = await fetch(`/api/kb/documents/${id}/reopen`, { method: 'POST' })
+  if (!resp.ok) {
+    const detail = await resp.json().catch(() => null)
+    throw new Error(detail?.detail ?? `重新核对失败：HTTP ${resp.status}`)
+  }
+  return resp.json()
+}
+
+// 配对答案文档（传 null 清除）；只允许试卷类型
+export async function setKbAnswer(id: string, answerDocId: string | null): Promise<KbDocument> {
+  const resp = await fetch(`/api/kb/documents/${id}/answer`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ answer_doc_id: answerDocId }),
+  })
+  if (!resp.ok) {
+    const detail = await resp.json().catch(() => null)
+    throw new Error(detail?.detail ?? `配对失败：HTTP ${resp.status}`)
+  }
+  return resp.json()
+}
+
+// 核对页的原图地址（后端现场渲染并缓存）
+export function kbPageUrl(id: string, page: number): string {
+  return `/api/kb/documents/${id}/pages/${page}`
 }
 
 export async function deleteKbDocument(id: string): Promise<void> {

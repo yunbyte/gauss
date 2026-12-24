@@ -84,6 +84,9 @@ def _connect() -> sqlite3.Connection:
                 status TEXT NOT NULL DEFAULT 'pending',
                 error TEXT NOT NULL DEFAULT '',
                 markdown TEXT NOT NULL DEFAULT '',
+                doc_kind TEXT NOT NULL DEFAULT '',
+                answer_doc_id TEXT REFERENCES kb_documents(id),
+                pages INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             );
@@ -93,13 +96,64 @@ def _connect() -> sqlite3.Connection:
                 seq INTEGER NOT NULL,
                 text TEXT NOT NULL,
                 normalized TEXT NOT NULL,
+                kind TEXT NOT NULL DEFAULT '',
+                q_from INTEGER,
+                q_to INTEGER,
+                title TEXT NOT NULL DEFAULT '',
+                page_from INTEGER,
+                page_to INTEGER,
+                embedding BLOB,
                 created_at TEXT NOT NULL
             );
             CREATE INDEX IF NOT EXISTS idx_kb_chunks_doc ON kb_chunks(doc_id, seq);
             """
         )
+        _migrate_kb(_CONN)
         _CONN.commit()
     return _CONN
+
+
+# 知识库表在基础结构之上追加的列；旧库启动时按此逐列补齐
+_KB_DOC_COLUMNS = {
+    "doc_kind": "TEXT NOT NULL DEFAULT ''",
+    "answer_doc_id": "TEXT REFERENCES kb_documents(id)",
+    "pages": "INTEGER NOT NULL DEFAULT 0",
+}
+_KB_CHUNK_COLUMNS = {
+    "kind": "TEXT NOT NULL DEFAULT ''",
+    "q_from": "INTEGER",
+    "q_to": "INTEGER",
+    "title": "TEXT NOT NULL DEFAULT ''",
+    "page_from": "INTEGER",
+    "page_to": "INTEGER",
+    "embedding": "BLOB",
+}
+
+
+def _migrate_kb(conn: sqlite3.Connection) -> None:
+    """知识库表按需补列，可重复执行。
+
+    首次补列说明库还是旧的块结构（无类型与题号），旧块已不满足新的
+    检索语义，统一清掉并把未失败的文档标记为需重新上传。
+    """
+    doc_cols = {row[1] for row in conn.execute("PRAGMA table_info(kb_documents)")}
+    chunk_cols = {row[1] for row in conn.execute("PRAGMA table_info(kb_chunks)")}
+    added = False
+    for name, decl in _KB_DOC_COLUMNS.items():
+        if name not in doc_cols:
+            conn.execute(f"ALTER TABLE kb_documents ADD COLUMN {name} {decl}")
+            added = True
+    for name, decl in _KB_CHUNK_COLUMNS.items():
+        if name not in chunk_cols:
+            conn.execute(f"ALTER TABLE kb_chunks ADD COLUMN {name} {decl}")
+            added = True
+    if added:
+        conn.execute("DELETE FROM kb_chunks")
+        conn.execute(
+            "UPDATE kb_documents SET status = 'failed',"
+            " error = '知识库结构已升级，请删除后重新上传'"
+            " WHERE status != 'failed'"
+        )
 
 
 def _now() -> str:
@@ -413,20 +467,23 @@ def resolve_media(relative: str) -> Path | None:
 # ---------- 知识库：文档与检索块 ----------
 
 
-def add_kb_document(doc_id: str, filename: str, file_type: str, size: int) -> None:
+def add_kb_document(doc_id: str, filename: str, file_type: str, size: int,
+                    doc_kind: str = "") -> None:
     """登记一个知识文档，初始状态 pending，等待后台解析。"""
     now = _now()
     with _LOCK:
         _connect().execute(
-            "INSERT INTO kb_documents (id, filename, file_type, size, status, created_at, updated_at)"
-            " VALUES (?, ?, ?, ?, 'pending', ?, ?)",
-            (doc_id, filename, file_type, size, now, now),
+            "INSERT INTO kb_documents (id, filename, file_type, size, status, doc_kind,"
+            " created_at, updated_at)"
+            " VALUES (?, ?, ?, ?, 'pending', ?, ?, ?)",
+            (doc_id, filename, file_type, size, doc_kind, now, now),
         )
         _connect().commit()
 
 
 def update_kb_document(doc_id: str, *, status: str | None = None, error: str | None = None,
-                       markdown: str | None = None) -> None:
+                       markdown: str | None = None, doc_kind: str | None = None,
+                       pages: int | None = None) -> None:
     """按字段更新文档状态；没传的字段保持原样。"""
     fields, values = [], []
     if status is not None:
@@ -438,6 +495,12 @@ def update_kb_document(doc_id: str, *, status: str | None = None, error: str | N
     if markdown is not None:
         fields.append("markdown = ?")
         values.append(markdown)
+    if doc_kind is not None:
+        fields.append("doc_kind = ?")
+        values.append(doc_kind)
+    if pages is not None:
+        fields.append("pages = ?")
+        values.append(pages)
     fields.append("updated_at = ?")
     values.append(_now())
     values.append(doc_id)
@@ -458,11 +521,14 @@ def get_kb_document(doc_id: str) -> dict | None:
 
 
 def list_kb_documents() -> list[dict]:
-    """全部文档，按入库时间倒序。"""
+    """全部文档，按入库时间倒序，附块数与配对答案的文件名。"""
     with _LOCK:
         rows = _connect().execute(
-            "SELECT d.*, (SELECT COUNT(*) FROM kb_chunks c WHERE c.doc_id = d.id) AS chunk_count"
-            " FROM kb_documents d ORDER BY d.created_at DESC, d.id DESC"
+            "SELECT d.*,"
+            " (SELECT COUNT(*) FROM kb_chunks c WHERE c.doc_id = d.id) AS chunk_count,"
+            " a.filename AS answer_filename"
+            " FROM kb_documents d LEFT JOIN kb_documents a ON a.id = d.answer_doc_id"
+            " ORDER BY d.created_at DESC, d.id DESC"
         ).fetchall()
     return [dict(row) for row in rows]
 
@@ -471,13 +537,34 @@ def delete_kb_document(doc_id: str) -> bool:
     """删除文档；块随外键级联删除。返回是否真的删了。"""
     with _LOCK:
         conn = _connect()
+        # 引用它的试卷的配对字段同步清空，避免悬空引用
+        conn.execute(
+            "UPDATE kb_documents SET answer_doc_id = NULL, updated_at = ?"
+            " WHERE answer_doc_id = ?",
+            (_now(), doc_id),
+        )
         cur = conn.execute("DELETE FROM kb_documents WHERE id = ?", (doc_id,))
         conn.commit()
     return cur.rowcount > 0
 
 
-def replace_kb_chunks(doc_id: str, chunks: list[str]) -> None:
-    """整体重写一个文档的检索块；normalized 存归一文本供词面检索。"""
+def set_kb_answer(doc_id: str, answer_doc_id: str | None) -> bool:
+    """设置或清除试卷配对的答案文档；answer_doc_id 传 None 为清除。"""
+    with _LOCK:
+        cur = _connect().execute(
+            "UPDATE kb_documents SET answer_doc_id = ?, updated_at = ? WHERE id = ?",
+            (answer_doc_id, _now(), doc_id),
+        )
+        _connect().commit()
+    return cur.rowcount > 0
+
+
+def replace_kb_chunks(doc_id: str, chunks: list[dict]) -> None:
+    """整体重写一个文档的检索块；normalized 存归一文本供词面检索。
+
+    块是核对流程的草稿或确认后的正式块，两种状态都用本函数落库；
+    每次重写都产生新 id，向量矩阵的版本号随之变化，检索缓存自动失效。
+    """
     from app.store.similarity import normalize_question
 
     now = _now()
@@ -485,53 +572,147 @@ def replace_kb_chunks(doc_id: str, chunks: list[str]) -> None:
         conn = _connect()
         conn.execute("DELETE FROM kb_chunks WHERE doc_id = ?", (doc_id,))
         conn.executemany(
-            "INSERT INTO kb_chunks (doc_id, seq, text, normalized, created_at)"
-            " VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO kb_chunks (doc_id, seq, text, normalized, kind, q_from, q_to,"
+            " title, page_from, page_to, embedding, created_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [
-                (doc_id, seq, text, normalize_question(text), now)
-                for seq, text in enumerate(chunks, 1)
+                (
+                    doc_id,
+                    seq,
+                    chunk["text"],
+                    normalize_question(chunk["text"]),
+                    chunk.get("kind", ""),
+                    chunk.get("q_from"),
+                    chunk.get("q_to"),
+                    chunk.get("title", ""),
+                    chunk.get("page_from"),
+                    chunk.get("page_to"),
+                    chunk.get("embedding"),
+                    now,
+                )
+                for seq, chunk in enumerate(chunks, 1)
+            ],
+        )
+        conn.commit()
+
+
+def set_chunk_embeddings(doc_id: str, vectors: dict[int, "object"]) -> None:
+    """确认入库时把算出的向量按块序号写回块表（np.ndarray → BLOB）。"""
+    import numpy as np
+
+    with _LOCK:
+        conn = _connect()
+        conn.executemany(
+            "UPDATE kb_chunks SET embedding = ? WHERE doc_id = ? AND seq = ?",
+            [
+                (np.asarray(vector, dtype=np.float32).tobytes(), doc_id, seq)
+                for seq, vector in vectors.items()
             ],
         )
         conn.commit()
 
 
 def get_kb_chunks(doc_id: str) -> list[dict]:
-    """按序返回文档的全部分块。"""
+    """按序返回文档的全部分块，含类型、题号与页码。"""
     with _LOCK:
         rows = _connect().execute(
-            "SELECT seq, text FROM kb_chunks WHERE doc_id = ? ORDER BY seq", (doc_id,)
+            "SELECT seq, kind, q_from, q_to, title, page_from, page_to, text,"
+            " (embedding IS NOT NULL) AS embedded"
+            " FROM kb_chunks WHERE doc_id = ? ORDER BY seq",
+            (doc_id,),
         ).fetchall()
     return [dict(row) for row in rows]
 
 
-def find_kb_chunks(query: str, top_k: int, min_score: float) -> list[dict]:
-    """按查询词面包含度线性扫描全部块，返回得分达标的 top_k 条。
+# 已入库块向量矩阵的内存缓存：(行数, 最大块 id) 变了才重建。
+# 块表任何一次重写都产生新 id，删除会减少行数，两种变化都逃不过版本号
+_VEC_CACHE: tuple | None = None
 
-    块远长于题目，余弦会被块长稀释，这里用 containment（查询侧
-    包含度）打分，阈值见调用方。
+
+def _embedding_matrix():
+    """已入库（ready）且有向量的块的矩阵与块 id 列表；无向量时返回 (None, [])。"""
+    global _VEC_CACHE
+    import numpy as np
+
+    with _LOCK:
+        row = _connect().execute(
+            "SELECT COUNT(*), COALESCE(MAX(c.id), 0) FROM kb_chunks c"
+            " JOIN kb_documents d ON d.id = c.doc_id"
+            " WHERE d.status = 'ready' AND c.embedding IS NOT NULL"
+        ).fetchone()
+        version = (row[0], row[1])
+        if _VEC_CACHE is not None and _VEC_CACHE[0] == version:
+            return _VEC_CACHE[1], _VEC_CACHE[2]
+        rows = _connect().execute(
+            "SELECT c.id, c.embedding FROM kb_chunks c"
+            " JOIN kb_documents d ON d.id = c.doc_id"
+            " WHERE d.status = 'ready' AND c.embedding IS NOT NULL"
+        ).fetchall()
+    if not rows:
+        return None, []
+    ids = [r["id"] for r in rows]
+    matrix = np.stack([np.frombuffer(r["embedding"], dtype=np.float32) for r in rows])
+    _VEC_CACHE = (version, matrix, ids)
+    return matrix, ids
+
+
+def search_kb_chunks(queries: list[str], vectors: list | None,
+                     vec_min: float, cont_min: float, top_k: int) -> list[dict]:
+    """混合检索：向量相似度与词面包含度分别过闸，并集入围，综合分排序。
+
+    queries 是一条或多条查询文本，vectors 是对应的查询向量（可为 None，
+    表示嵌入模型不可用，只用词面）。每块的入围条件为向量 ≥ vec_min 或
+    包含度 ≥ cont_min；排序分取两者较大值。
     """
     from app.store.similarity import containment
 
-    scored: list[tuple[float, dict]] = []
     with _LOCK:
         rows = _connect().execute(
-            "SELECT c.seq, c.text, d.filename FROM kb_chunks c"
+            "SELECT c.id, c.doc_id, c.seq, c.kind, c.q_from, c.q_to, c.title, c.text,"
+            " d.filename, d.doc_kind FROM kb_chunks c"
             " JOIN kb_documents d ON d.id = c.doc_id WHERE d.status = 'ready'"
         ).fetchall()
+    matrix, ids = _embedding_matrix()
+    sims_by_chunk: dict[int, float] = {}
+    if vectors and matrix is not None:
+        import numpy as np
+
+        score_matrix = np.stack(vectors) @ matrix.T
+        best = score_matrix.max(axis=0)
+        sims_by_chunk = {cid: float(s) for cid, s in zip(ids, best)}
+    scored: list[tuple[float, dict]] = []
     for row in rows:
-        score = containment(query, row["text"])
-        if score >= min_score:
-            scored.append((score, dict(row)))
-    scored.sort(key=lambda item: item[0], reverse=True)
-    return [dict(item[1], score=round(item[0], 3)) for item in scored[:top_k]]
+        cont = max((containment(q, row["text"]) for q in queries), default=0.0)
+        vec = sims_by_chunk.get(row["id"], 0.0)
+        if vec < vec_min and cont < cont_min:
+            continue
+        item = dict(row)
+        item["vec_score"] = round(vec, 3)
+        item["cont_score"] = round(cont, 3)
+        item["score"] = round(max(vec, cont), 3)
+        scored.append((item["score"], item))
+    scored.sort(key=lambda pair: (-pair[0], pair[1]["doc_id"], pair[1]["seq"]))
+    return [item for _, item in scored[:top_k]]
+
+
+def find_kb_answer_chunks(answer_doc_id: str, number: int) -> list[dict]:
+    """答案文档里题号范围覆盖 number 的块，按序返回。"""
+    with _LOCK:
+        rows = _connect().execute(
+            "SELECT seq, q_from, q_to, title, text FROM kb_chunks"
+            " WHERE doc_id = ? AND kind = 'answer'"
+            " AND q_from IS NOT NULL AND q_from <= ? AND q_to >= ? ORDER BY seq",
+            (answer_doc_id, number, number),
+        ).fetchall()
+    return [dict(row) for row in rows]
 
 
 def mark_interrupted_kb_documents() -> None:
-    """服务重启时把遗留的解析中文档统一标记失败，避免状态悬空。"""
+    """服务重启时把遗留的解析中/建索引中文档统一标记失败，避免状态悬空。"""
     with _LOCK:
         conn = _connect()
         conn.execute(
-            "UPDATE kb_documents SET status = 'failed', error = '服务重启中断解析'"
-            " WHERE status IN ('pending', 'parsing')"
+            "UPDATE kb_documents SET status = 'failed', error = '服务重启中断处理'"
+            " WHERE status IN ('pending', 'parsing', 'indexing')"
         )
         conn.commit()

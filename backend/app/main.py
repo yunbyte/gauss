@@ -11,6 +11,7 @@ from app.api.routes_sessions import router as sessions_router
 from app.api.routes_solve import router as solve_router
 from app.api.routes_video import router as video_router
 from app.config import settings
+from app.kb import embedder
 from app.ocr import engine as ocr_engine
 from app.store import db
 from app.tts import engine as tts_engine
@@ -18,13 +19,14 @@ from app.tts import engine as tts_engine
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    """启动时清账遗留任务，并在后台预热 OCR 与 TTS 模型。"""
+    """启动时清账遗留任务，并在后台预热 OCR、TTS 与嵌入模型。"""
     db.mark_interrupted_videos()
     db.mark_interrupted_kb_documents()
 
     async def warm_engines():
-        # 顺序预热避免两个模型加载抢核；失败绝不影响服务启动
-        for warm in (ocr_engine.warmup, tts_engine.warmup):
+        # 顺序预热避免多个模型加载抢核；嵌入模型排在最后，探测到的
+        # 是 OCR 与语音常驻之后的剩余显存。失败绝不影响服务启动
+        for warm in (ocr_engine.warmup, tts_engine.warmup, embedder.warmup):
             try:
                 await warm()
             except Exception:  # noqa: BLE001 预热是尽力而为

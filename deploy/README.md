@@ -30,15 +30,22 @@
 
 ## 模型的部署与运行方式
 
-本系统只有**两类本地模型**：OCR(PaddleOCR PP-StructureV3,约 1.1G)与
-语音(MeloTTS 中文模型)，它们是**权重文件，不是独立服务**：
+本系统有三类**本地模型**：OCR(PaddleOCR PP-StructureV3,约 1.1G)、
+语音(MeloTTS 中文模型)与知识库嵌入模型(bge-base-zh-v1.5,约 0.4G)，
+它们都是**权重文件，不是独立服务**：
 
 - **部署**=把权重文件同步到部署目录(`make deploy-models` 完成于 models/
-  子目录)，并经 systemd 单元中的 `HF_HOME` 与 `PADDLE_PDX_CACHE_HOME`
-  环境变量告知后端缓存位置，此外没有任何注册或配置动作
+  子目录；嵌入模型权重在 backend/vendor/models/ 下，`deploy-sync` 随
+  代码同步，开发机上没有时用
+  `uv run python -m scripts.fetch_embedding_model` 下载)，并经 systemd
+  单元中的 `HF_HOME` 与 `PADDLE_PDX_CACHE_HOME` 环境变量告知后端缓存
+  位置，此外没有任何注册或配置动作
 - **启动**=没有单独的模型进程。`gauss.service` 拉起 uvicorn 后端进程后，
-  后端在启动预热阶段把两组权重加载进本进程内存常驻，此后每次请求直接
-  在进程内推理(OCR 与语音各经单线程执行器串行执行)
+  后端在启动预热阶段把三组权重加载进本进程内存常驻（嵌入模型排在
+  OCR 与语音之后），此后每次请求直接在进程内推理(各经单线程执行器
+  串行执行)。嵌入模型的设备由 `config.toml` 的 `[kb] device` 决定：
+  auto=加载时探测空闲显存，够就走 GPU、不足回落 CPU；显存紧张的
+  机器可设为 `cpu`（检索单次查询只差十几毫秒）
 - **大模型(解题用)**不在本机，走 OpenAI/GLM/通义的云端 API，服务器上
   只有调用代码，没有任何模型权重
 

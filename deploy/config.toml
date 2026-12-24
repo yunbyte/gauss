@@ -75,6 +75,13 @@ gpu_memory_limit_mb = 4000
 [speech]
 device = "auto"
 
+# 知识库嵌入模型(bge-base-zh-v1.5,768 维)的设备,语义同 [ocr] 的 device。
+# 加载在 OCR 与语音之后,探测到的是两者常驻后的剩余显存;空闲显存不足
+# 1 GB 时 auto 回落 CPU(gpu 显式要求不足则检索退回词面匹配)。CPU 单次
+# 查询约 20 毫秒,GPU 上更快,但差距相对一次解题的总时延可忽略
+[kb]
+device = "auto"
+
 # 提供商：全部经 OpenAI 兼容接口访问。
 [providers.glm]
 base_url = "https://open.bigmodel.cn/api/paas/v4"

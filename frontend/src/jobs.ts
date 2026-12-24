@@ -3,7 +3,7 @@
 // 会随之丢失；这里按 ID 键控持有，渲染时查表，任务跨会话可见。
 // 讲题视频每条消息至多一版，生成幂等（已有成功成片直接返回）。
 import { reactive } from 'vue'
-import type { VideoTask } from '@/api'
+import type { KbRef, VideoTask } from '@/api'
 
 export interface SolveJob {
   sessionId: string
@@ -18,6 +18,7 @@ export interface SolveJob {
   model?: string
   reused?: boolean
   kb_used?: boolean
+  kb_refs?: KbRef[]
   messageId?: number
 }
 

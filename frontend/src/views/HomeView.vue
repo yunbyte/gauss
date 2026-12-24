@@ -7,6 +7,7 @@
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import ChatInput from '@/components/ChatInput.vue'
 import DotsMenu from '@/components/DotsMenu.vue'
+import KbReview from '@/components/KbReview.vue'
 import MdRender from '@/components/MdRender.vue'
 import {
   createSession,
@@ -18,10 +19,13 @@ import {
   fetchVideo,
   getSession,
   listSessions,
+  reopenKbDocument,
   requestVideo,
+  setKbAnswer,
   solveStream,
   uploadKbDocument,
   type KbDocument,
+  type KbRef,
   type ModelInfo,
   type SessionInfo,
   type VideoTask,
@@ -36,6 +40,7 @@ interface ChatMessage {
   imageUrl?: string
   reused?: boolean
   kbUsed?: boolean
+  kbRefs?: KbRef[]
   error?: string
 }
 
@@ -237,6 +242,7 @@ async function onSend(payload: ChatSendPayload) {
           job.model = ev.data.model
           job.reused = ev.data.reused
           job.kb_used = ev.data.kb_used
+          job.kb_refs = ev.data.kb_refs
           job.messageId = ev.data.message_id ?? undefined
         } else if (ev.event === 'error') {
           job.error = ev.data.message
@@ -256,10 +262,11 @@ async function onSend(payload: ChatSendPayload) {
         const detail = await getSession(job.sessionId)
         if (activeId.value === job.sessionId) {
           messages.value = mapDetailMessages(detail)
-          // 复用标记只随 done 事件到达，落库消息没有该字段，完成后补标到对应消息
+          // 复用与知识库标记只随 done 事件到达，落库消息没有该字段，完成后补标到对应消息
           const doneMsg = messages.value.find((m) => m.id === job.messageId)
           if (doneMsg && job.reused) doneMsg.reused = true
           if (doneMsg && job.kb_used) doneMsg.kbUsed = true
+          if (doneMsg && job.kb_refs?.length) doneMsg.kbRefs = job.kb_refs
         }
       } catch {
         // 同步失败时兜底：用完成数据补一条，保证按钮可用
@@ -363,13 +370,25 @@ const kbDocs = ref<KbDocument[]>([])
 const kbError = ref('')
 const kbUploading = ref(false)
 const kbFileInput = ref<HTMLInputElement | null>(null)
+// 可选的识别页码范围（如 9-17），上传前填写
+const kbPages = ref('')
+// 核对界面当前打开的文档 ID；ready 文档先进 reopen 再打开
+const kbReviewId = ref('')
 let kbTimer: number | undefined
 
+const kbBusyStatuses = ['pending', 'parsing', 'indexing']
+
 function kbStatusText(doc: KbDocument): string {
-  if (doc.status === 'failed') return doc.error ? `解析失败：${doc.error}` : '解析失败'
-  if (doc.status === 'parsing') return '解析中……'
+  if (doc.status === 'failed') return doc.error ? `处理失败：${doc.error}` : '处理失败'
+  if (doc.status === 'parsing') return '识别中……'
   if (doc.status === 'pending') return '排队中……'
-  return `已就绪 · ${doc.chunk_count} 块`
+  if (doc.status === 'indexing') return '建索引中……'
+  if (doc.status === 'review') {
+    return `待核对 · ${doc.chunk_count} 块`
+  }
+  const kind = doc.doc_kind === 'paper' ? '试卷' : doc.doc_kind === 'answer' ? '答案解析' : '讲义'
+  const paired = doc.answer_filename ? ` · 已配对《${doc.answer_filename}》` : ''
+  return `${kind} · 已入库 · ${doc.chunk_count} 块${paired}`
 }
 
 async function refreshKb(): Promise<void> {
@@ -386,8 +405,8 @@ function openKb(): void {
   void refreshKb()
   window.clearInterval(kbTimer)
   kbTimer = window.setInterval(() => {
-    // 有文档在解析才轮询；全部就绪后停止
-    if (kbDocs.value.some((d) => d.status === 'pending' || d.status === 'parsing')) {
+    // 有文档在处理中才轮询；全部稳定后停止
+    if (kbDocs.value.some((d) => kbBusyStatuses.includes(d.status))) {
       void refreshKb()
     }
   }, 1500)
@@ -395,6 +414,7 @@ function openKb(): void {
 
 function closeKb(): void {
   kbOpen.value = false
+  kbReviewId.value = ''
   window.clearInterval(kbTimer)
 }
 
@@ -407,8 +427,9 @@ async function onKbUpload(event: Event): Promise<void> {
   kbUploading.value = true
   try {
     for (const file of files) {
-      await uploadKbDocument(file)
+      await uploadKbDocument(file, kbPages.value.trim())
     }
+    kbPages.value = ''
     await refreshKb()
   } catch (e) {
     kbError.value = e instanceof Error ? e.message : '上传失败'
@@ -423,6 +444,41 @@ async function removeKbDoc(doc: KbDocument): Promise<void> {
     await refreshKb()
   } catch (e) {
     kbError.value = e instanceof Error ? e.message : '删除失败'
+  }
+}
+
+async function reviewKbDoc(doc: KbDocument): Promise<void> {
+  kbError.value = ''
+  try {
+    if (doc.status === 'ready') {
+      // 已入库文档回到待核对；再次确认时会重算向量
+      await reopenKbDocument(doc.id)
+      await refreshKb()
+    }
+    kbReviewId.value = doc.id
+  } catch (e) {
+    kbError.value = e instanceof Error ? e.message : '打开核对失败'
+  }
+}
+
+function onReviewClosed(): void {
+  kbReviewId.value = ''
+  void refreshKb()
+}
+
+// 可配对的答案文档：类型为答案解析且已入库
+const kbAnswerOptions = computed(() =>
+  kbDocs.value.filter((d) => d.doc_kind === 'answer' && d.status === 'ready'),
+)
+
+async function changeKbAnswer(doc: KbDocument, event: Event): Promise<void> {
+  const value = (event.target as HTMLSelectElement).value || null
+  kbError.value = ''
+  try {
+    await setKbAnswer(doc.id, value)
+    await refreshKb()
+  } catch (e) {
+    kbError.value = e instanceof Error ? e.message : '配对失败'
   }
 }
 
@@ -471,18 +527,43 @@ onUnmounted(() => window.clearInterval(kbTimer))
             <button type="button" class="speech-btn" @click="closeKb">关闭</button>
           </div>
         </div>
-        <p class="kb-hint">支持 PDF、图片与 TXT/Markdown；单文件不超过 20MB，PDF 不超过 30 页。解析完成后，解题时会自动检索并引用相关内容。</p>
+        <p class="kb-hint">支持 PDF、图片与 TXT/Markdown；单文件不超过 20MB，PDF 不超过 30 页。上传后先核对识别文本，确认入库才会参与解题检索。</p>
         <p v-if="kbError" class="error">{{ kbError }}</p>
+        <div class="kb-upload-row">
+          <label class="kb-pages-label">识别页码范围（可选，如 9-17）</label>
+          <input v-model="kbPages" class="kb-pages-input" placeholder="全部页" />
+        </div>
         <ul class="kb-list">
           <li v-for="d in kbDocs" :key="d.id">
             <span class="kb-name" :title="d.filename">{{ d.filename }}</span>
             <span class="kb-status" :class="{ failed: d.status === 'failed' }">{{ kbStatusText(d) }}</span>
+            <select
+              v-if="d.doc_kind === 'paper' && d.status === 'ready'"
+              class="kb-answer-select"
+              :value="d.answer_doc_id ?? ''"
+              title="配对答案文档：命中试卷题时按题号带出解析"
+              @change="changeKbAnswer(d, $event)"
+            >
+              <option value="">配对答案…</option>
+              <option v-for="a in kbAnswerOptions" :key="a.id" :value="a.id">{{ a.filename }}</option>
+              <option v-if="d.answer_doc_id" value="">取消配对</option>
+            </select>
+            <button
+              v-if="d.status === 'review' || d.status === 'ready'"
+              type="button"
+              class="speech-btn"
+              @click="reviewKbDoc(d)"
+            >
+              {{ d.status === 'ready' ? '重新核对' : '核对' }}
+            </button>
             <button type="button" class="speech-btn" @click="removeKbDoc(d)">删除</button>
           </li>
         </ul>
-        <p v-if="!kbDocs.length" class="kb-empty">还没有文档，上传后解题时会自动检索并引用相关内容。</p>
+        <p v-if="!kbDocs.length" class="kb-empty">还没有文档，上传后先核对再入库，解题时会自动检索并引用相关内容。</p>
       </div>
     </div>
+
+    <KbReview v-if="kbReviewId" :doc-id="kbReviewId" @close="onReviewClosed" />
 
     <section class="chat">
       <section ref="listEl" class="messages">
@@ -497,7 +578,10 @@ onUnmounted(() => window.clearInterval(kbTimer))
           <div v-else-if="msg.role === 'assistant'" class="bubble assistant-bubble">
             <MdRender v-if="msg.text" :source="msg.text" />
             <p v-if="msg.reused" class="reused-tag">♻ 已复用题库解答</p>
-            <p v-if="msg.kbUsed" class="reused-tag kb-tag">📚 已参考知识库</p>
+            <p v-if="msg.kbRefs?.length" class="reused-tag kb-tag">
+              📚 参考：{{ msg.kbRefs.map((r) => `${r.document} ${r.locator}`.trim()).join('；') }}
+            </p>
+            <p v-else-if="msg.kbUsed" class="reused-tag kb-tag">📚 已参考知识库</p>
 
 
             <div v-if="msg.id && msg.text" class="anim-row">
@@ -552,7 +636,10 @@ onUnmounted(() => window.clearInterval(kbTimer))
             </ul>
             <p v-if="activeSolveJob.error" class="error">{{ activeSolveJob.error }}</p>
             <p v-if="activeSolveJob.reused" class="reused-tag">♻ 已复用题库解答</p>
-            <p v-if="activeSolveJob.kb_used" class="reused-tag kb-tag">📚 已参考知识库</p>
+            <p v-if="activeSolveJob.kb_refs?.length" class="reused-tag kb-tag">
+              📚 参考：{{ activeSolveJob.kb_refs.map((r) => `${r.document} ${r.locator}`.trim()).join('；') }}
+            </p>
+            <p v-else-if="activeSolveJob.kb_used" class="reused-tag kb-tag">📚 已参考知识库</p>
             <MdRender
               v-if="activeSolveJob.text"
               :source="activeSolveJob.streaming ? activeSolveJob.text + ' ▍' : activeSolveJob.text"
@@ -941,5 +1028,30 @@ onUnmounted(() => window.clearInterval(kbTimer))
 }
 .kb-tag {
   color: #7a5aa0;
+}
+.kb-upload-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.2rem 0 0.4rem;
+}
+.kb-pages-label {
+  font-size: 0.82rem;
+  color: #7a8699;
+}
+.kb-pages-input {
+  width: 8rem;
+  border: 1px solid #d4dbe6;
+  border-radius: 8px;
+  padding: 0.3rem 0.6rem;
+  font-size: 0.85rem;
+}
+.kb-answer-select {
+  max-width: 10rem;
+  font-size: 0.8rem;
+  border: 1px solid #d4dbe6;
+  border-radius: 8px;
+  padding: 0.25rem 0.4rem;
+  background: transparent;
 }
 </style>

@@ -85,6 +85,17 @@ def test_ocr_speech_device_validation(tmp_path):
     bad = Settings(tmp_path / "bad.toml", tmp_path / "missing-secrets.json")
     assert "gpu_memory_limit_mb" in bad.ocr_config_error and "最低值" in bad.ocr_config_error
     assert "device" in bad.speech_config_error
+    # [kb] 未配置时默认 auto，取值错误同样记入 kb_config_error
+    assert bad.kb_device == "auto" and bad.kb_config_error is None
+    (tmp_path / "bad.toml").write_text(
+        (tmp_path / "bad.toml").read_text(encoding="utf-8").replace(
+            '[speech]\ndevice = "cuda"',
+            '[speech]\ndevice = "cuda"\n\n[kb]\ndevice = "npu"',
+        ),
+        encoding="utf-8",
+    )
+    bad_kb = Settings(tmp_path / "bad.toml", tmp_path / "missing-secrets.json")
+    assert "device" in bad_kb.kb_config_error and "[kb]" in bad_kb.kb_config_error
 
     _write_config(tmp_path / "cpu.toml")
     (tmp_path / "cpu.toml").write_text(

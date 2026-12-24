@@ -1,0 +1,645 @@
+{
+  "mode": "lexical",
+  "date": "2026-12-25 00:17",
+  "summary": {
+    "same-text": {
+      "total": 8,
+      "hit_at_1": 6,
+      "hit_at_3": 7
+    },
+    "paraphrase": {
+      "total": 3,
+      "hit_at_1": 1,
+      "hit_at_3": 2
+    },
+    "notes": {
+      "total": 4,
+      "hit_at_1": 4,
+      "hit_at_3": 4
+    },
+    "out-of-set": {
+      "total": 15,
+      "false_same_count": 1,
+      "analysis_brought_count": 1,
+      "max_top_score": 0.733
+    },
+    "same-image": {
+      "total": 5,
+      "hit_at_1": 2,
+      "hit_at_3": 5
+    }
+  },
+  "cases": [
+    {
+      "id": "st-bj17",
+      "group": "same-text",
+      "hit_rank": null,
+      "top_score": 0.0,
+      "top_refs": []
+    },
+    {
+      "id": "st-bj18",
+      "group": "same-text",
+      "hit_rank": 1,
+      "top_score": 0.44,
+      "top_refs": [
+        {
+          "document": "18北京中考数学试卷.pdf",
+          "q_from": 18,
+          "title": "三、 解答题(本题共68分，第17-22题，每小题5分，第23-26题，每小题6分，第27，28题，每小题7分）解答应写出文字说明、演算步骤或证明过程",
+          "kind": "question",
+          "score": 0.44
+        }
+      ]
+    },
+    {
+      "id": "st-bj19",
+      "group": "same-text",
+      "hit_rank": 3,
+      "top_score": 0.808,
+      "top_refs": [
+        {
+          "document": "迷你测试卷.pdf",
+          "q_from": 5,
+          "title": "三、 解答题(每小题7分，共14分)",
+          "kind": "question",
+          "score": 0.808
+        },
+        {
+          "document": "迷你测试卷答案.pdf",
+          "q_from": 5,
+          "title": "三、 解答题",
+          "kind": "answer",
+          "score": 0.731
+        }
+      ]
+    },
+    {
+      "id": "st-bj20",
+      "group": "same-text",
+      "hit_rank": 1,
+      "top_score": 0.837,
+      "top_refs": [
+        {
+          "document": "18北京中考数学试卷.pdf",
+          "q_from": 20,
+          "title": "三、 解答题(本题共68分，第17-22题，每小题5分，第23-26题，每小题6分，第27，28题，每小题7分）解答应写出文字说明、演算步骤或证明过程",
+          "kind": "question",
+          "score": 0.837
+        }
+      ]
+    },
+    {
+      "id": "st-bj21",
+      "group": "same-text",
+      "hit_rank": 1,
+      "top_score": 0.814,
+      "top_refs": [
+        {
+          "document": "18北京中考数学试卷.pdf",
+          "q_from": 21,
+          "title": "三、 解答题(本题共68分，第17-22题，每小题5分，第23-26题，每小题6分，第27，28题，每小题7分）解答应写出文字说明、演算步骤或证明过程",
+          "kind": "question",
+          "score": 0.814
+        },
+        {
+          "document": "18北京中考数学试卷答案.pdf",
+          "q_from": 21,
+          "title": "三、解答题（本题共68分，第17-22题，每小题5分，第23－26题，每小题6分，第27，28题，每小题7分）解答应写出文字说明、演算步骤或证明过程",
+          "kind": "answer",
+          "score": 0.605
+        }
+      ]
+    },
+    {
+      "id": "st-bj22",
+      "group": "same-text",
+      "hit_rank": 1,
+      "top_score": 0.757,
+      "top_refs": [
+        {
+          "document": "18北京中考数学试卷.pdf",
+          "q_from": 22,
+          "title": "三、 解答题(本题共68分，第17-22题，每小题5分，第23-26题，每小题6分，第27，28题，每小题7分）解答应写出文字说明、演算步骤或证明过程",
+          "kind": "question",
+          "score": 0.757
+        }
+      ]
+    },
+    {
+      "id": "st-bj23",
+      "group": "same-text",
+      "hit_rank": 1,
+      "top_score": 0.586,
+      "top_refs": [
+        {
+          "document": "18北京中考数学试卷.pdf",
+          "q_from": 23,
+          "title": "三、 解答题(本题共68分，第17-22题，每小题5分，第23-26题，每小题6分，第27，28题，每小题7分）解答应写出文字说明、演算步骤或证明过程",
+          "kind": "question",
+          "score": 0.586
+        }
+      ]
+    },
+    {
+      "id": "st-bj26",
+      "group": "same-text",
+      "hit_rank": 1,
+      "top_score": 0.837,
+      "top_refs": [
+        {
+          "document": "18北京中考数学试卷.pdf",
+          "q_from": 26,
+          "title": "三、 解答题(本题共68分，第17-22题，每小题5分，第23-26题，每小题6分，第27，28题，每小题7分）解答应写出文字说明、演算步骤或证明过程",
+          "kind": "question",
+          "score": 0.837
+        },
+        {
+          "document": "18北京中考数学试卷.pdf",
+          "q_from": 23,
+          "title": "三、 解答题(本题共68分，第17-22题，每小题5分，第23-26题，每小题6分，第27，28题，每小题7分）解答应写出文字说明、演算步骤或证明过程",
+          "kind": "question",
+          "score": 0.347
+        }
+      ]
+    },
+    {
+      "id": "pp-bj18",
+      "group": "paraphrase",
+      "hit_rank": null,
+      "top_score": 0.0,
+      "top_refs": []
+    },
+    {
+      "id": "pp-bj19",
+      "group": "paraphrase",
+      "hit_rank": 3,
+      "top_score": 0.75,
+      "top_refs": [
+        {
+          "document": "迷你测试卷答案.pdf",
+          "q_from": 5,
+          "title": "三、 解答题",
+          "kind": "answer",
+          "score": 0.75
+        },
+        {
+          "document": "迷你测试卷.pdf",
+          "q_from": 5,
+          "title": "三、 解答题(每小题7分，共14分)",
+          "kind": "question",
+          "score": 0.714
+        }
+      ]
+    },
+    {
+      "id": "pp-bj23",
+      "group": "paraphrase",
+      "hit_rank": 1,
+      "top_score": 0.35,
+      "top_refs": [
+        {
+          "document": "18北京中考数学试卷.pdf",
+          "q_from": 23,
+          "title": "三、 解答题(本题共68分，第17-22题，每小题5分，第23-26题，每小题6分，第27，28题，每小题7分）解答应写出文字说明、演算步骤或证明过程",
+          "kind": "question",
+          "score": 0.35
+        }
+      ]
+    },
+    {
+      "id": "nt-g1",
+      "group": "notes",
+      "hit_rank": 1,
+      "top_score": 0.529,
+      "top_refs": [
+        {
+          "document": "notes-gougou.md",
+          "q_from": null,
+          "title": "# 勾股定理讲义",
+          "kind": "section",
+          "score": 0.529
+        }
+      ]
+    },
+    {
+      "id": "nt-g2",
+      "group": "notes",
+      "hit_rank": 1,
+      "top_score": 0.364,
+      "top_refs": [
+        {
+          "document": "notes-gougou.md",
+          "q_from": null,
+          "title": "## 常见勾股数",
+          "kind": "section",
+          "score": 0.364
+        }
+      ]
+    },
+    {
+      "id": "nt-g3",
+      "group": "notes",
+      "hit_rank": 1,
+      "top_score": 0.6,
+      "top_refs": [
+        {
+          "document": "notes-gougou.md",
+          "q_from": null,
+          "title": "## 勾股定理的逆定理",
+          "kind": "section",
+          "score": 0.6
+        }
+      ]
+    },
+    {
+      "id": "nt-g4",
+      "group": "notes",
+      "hit_rank": 1,
+      "top_score": 0.412,
+      "top_refs": [
+        {
+          "document": "notes-gougou.md",
+          "q_from": null,
+          "title": "## 应用要点",
+          "kind": "section",
+          "score": 0.412
+        }
+      ]
+    },
+    {
+      "id": "nt-o1",
+      "group": "out-of-set",
+      "hit_rank": null,
+      "top_score": 0.733,
+      "top_refs": [
+        {
+          "document": "18北京中考数学试卷.pdf",
+          "q_from": 20,
+          "title": "三、 解答题(本题共68分，第17-22题，每小题5分，第23-26题，每小题6分，第27，28题，每小题7分）解答应写出文字说明、演算步骤或证明过程",
+          "kind": "question",
+          "score": 0.733
+        }
+      ],
+      "false_same": true,
+      "analysis_brought": "第 20 题"
+    },
+    {
+      "id": "nt-o2",
+      "group": "out-of-set",
+      "hit_rank": null,
+      "top_score": 0.0,
+      "top_refs": [],
+      "false_same": false,
+      "analysis_brought": null
+    },
+    {
+      "id": "nt-o3",
+      "group": "out-of-set",
+      "hit_rank": null,
+      "top_score": 0.308,
+      "top_refs": [
+        {
+          "document": "18北京中考数学试卷.pdf",
+          "q_from": 23,
+          "title": "三、 解答题(本题共68分，第17-22题，每小题5分，第23-26题，每小题6分，第27，28题，每小题7分）解答应写出文字说明、演算步骤或证明过程",
+          "kind": "question",
+          "score": 0.308
+        },
+        {
+          "document": "18北京中考数学试卷.pdf",
+          "q_from": 24,
+          "title": "三、 解答题(本题共68分，第17-22题，每小题5分，第23-26题，每小题6分，第27，28题，每小题7分）解答应写出文字说明、演算步骤或证明过程",
+          "kind": "question",
+          "score": 0.308
+        }
+      ],
+      "false_same": false,
+      "analysis_brought": null
+    },
+    {
+      "id": "nt-o4",
+      "group": "out-of-set",
+      "hit_rank": null,
+      "top_score": 0.0,
+      "top_refs": [],
+      "false_same": false,
+      "analysis_brought": null
+    },
+    {
+      "id": "nt-o5",
+      "group": "out-of-set",
+      "hit_rank": null,
+      "top_score": 0.0,
+      "top_refs": [],
+      "false_same": false,
+      "analysis_brought": null
+    },
+    {
+      "id": "si-1",
+      "group": "same-image",
+      "hit_rank": 1,
+      "top_score": 1.0,
+      "top_refs": [
+        {
+          "document": "迷你测试卷.pdf",
+          "q_from": 1,
+          "title": "一、 选择题(每小题4分，共8分)",
+          "kind": "question",
+          "score": 1.0
+        },
+        {
+          "document": "迷你测试卷.pdf",
+          "q_from": 3,
+          "title": "二、 填空题 (每小题4分，共8分)",
+          "kind": "question",
+          "score": 1.0
+        }
+      ]
+    },
+    {
+      "id": "si-2",
+      "group": "same-image",
+      "hit_rank": 2,
+      "top_score": 1.0,
+      "top_refs": [
+        {
+          "document": "迷你测试卷.pdf",
+          "q_from": 1,
+          "title": "一、 选择题(每小题4分，共8分)",
+          "kind": "question",
+          "score": 1.0
+        },
+        {
+          "document": "迷你测试卷.pdf",
+          "q_from": 3,
+          "title": "二、 填空题 (每小题4分，共8分)",
+          "kind": "question",
+          "score": 1.0
+        }
+      ]
+    },
+    {
+      "id": "si-3",
+      "group": "same-image",
+      "hit_rank": 3,
+      "top_score": 1.0,
+      "top_refs": [
+        {
+          "document": "迷你测试卷.pdf",
+          "q_from": 1,
+          "title": "一、 选择题(每小题4分，共8分)",
+          "kind": "question",
+          "score": 1.0
+        },
+        {
+          "document": "迷你测试卷.pdf",
+          "q_from": 3,
+          "title": "二、 填空题 (每小题4分，共8分)",
+          "kind": "question",
+          "score": 1.0
+        }
+      ]
+    },
+    {
+      "id": "si-4",
+      "group": "same-image",
+      "hit_rank": 1,
+      "top_score": 0.964,
+      "top_refs": [
+        {
+          "document": "迷你测试卷.pdf",
+          "q_from": 5,
+          "title": "三、 解答题(每小题7分，共14分)",
+          "kind": "question",
+          "score": 0.964
+        },
+        {
+          "document": "迷你测试卷.pdf",
+          "q_from": 6,
+          "title": "三、 解答题(每小题7分，共14分)",
+          "kind": "question",
+          "score": 0.949
+        }
+      ]
+    },
+    {
+      "id": "si-5",
+      "group": "same-image",
+      "hit_rank": 2,
+      "top_score": 0.964,
+      "top_refs": [
+        {
+          "document": "迷你测试卷.pdf",
+          "q_from": 5,
+          "title": "三、 解答题(每小题7分，共14分)",
+          "kind": "question",
+          "score": 0.964
+        },
+        {
+          "document": "迷你测试卷.pdf",
+          "q_from": 6,
+          "title": "三、 解答题(每小题7分，共14分)",
+          "kind": "question",
+          "score": 0.949
+        }
+      ]
+    },
+    {
+      "id": "os-1",
+      "group": "out-of-set",
+      "hit_rank": null,
+      "top_score": 0.4,
+      "top_refs": [
+        {
+          "document": "18北京中考数学试卷答案.pdf",
+          "q_from": 20,
+          "title": "三、解答题（本题共68分，第17-22题，每小题5分，第23－26题，每小题6分，第27，28题，每小题7分）解答应写出文字说明、演算步骤或证明过程",
+          "kind": "answer",
+          "score": 0.4
+        },
+        {
+          "document": "迷你测试卷答案.pdf",
+          "q_from": 5,
+          "title": "三、 解答题",
+          "kind": "answer",
+          "score": 0.3
+        }
+      ],
+      "false_same": false,
+      "analysis_brought": null
+    },
+    {
+      "id": "os-2",
+      "group": "out-of-set",
+      "hit_rank": null,
+      "top_score": 0.308,
+      "top_refs": [
+        {
+          "document": "迷你测试卷答案.pdf",
+          "q_from": 5,
+          "title": "三、 解答题",
+          "kind": "answer",
+          "score": 0.308
+        }
+      ],
+      "false_same": false,
+      "analysis_brought": null
+    },
+    {
+      "id": "os-3",
+      "group": "out-of-set",
+      "hit_rank": null,
+      "top_score": 0.467,
+      "top_refs": [
+        {
+          "document": "18北京中考数学试卷.pdf",
+          "q_from": 3,
+          "title": "一、 选择题（本题共16分，每小题2分）",
+          "kind": "question",
+          "score": 0.467
+        }
+      ],
+      "false_same": false,
+      "analysis_brought": null
+    },
+    {
+      "id": "os-4",
+      "group": "out-of-set",
+      "hit_rank": null,
+      "top_score": 0.308,
+      "top_refs": [
+        {
+          "document": "18北京中考数学试卷答案.pdf",
+          "q_from": 20,
+          "title": "三、解答题（本题共68分，第17-22题，每小题5分，第23－26题，每小题6分，第27，28题，每小题7分）解答应写出文字说明、演算步骤或证明过程",
+          "kind": "answer",
+          "score": 0.308
+        },
+        {
+          "document": "18北京中考数学试卷.pdf",
+          "q_from": 20,
+          "title": "三、 解答题(本题共68分，第17-22题，每小题5分，第23-26题，每小题6分，第27，28题，每小题7分）解答应写出文字说明、演算步骤或证明过程",
+          "kind": "question",
+          "score": 0.308
+        }
+      ],
+      "false_same": false,
+      "analysis_brought": null
+    },
+    {
+      "id": "os-5",
+      "group": "out-of-set",
+      "hit_rank": null,
+      "top_score": 0.5,
+      "top_refs": [
+        {
+          "document": "迷你测试卷.pdf",
+          "q_from": 1,
+          "title": "一、 选择题(每小题4分，共8分)",
+          "kind": "question",
+          "score": 0.5
+        },
+        {
+          "document": "18北京中考数学试卷.pdf",
+          "q_from": 18,
+          "title": "三、 解答题(本题共68分，第17-22题，每小题5分，第23-26题，每小题6分，第27，28题，每小题7分）解答应写出文字说明、演算步骤或证明过程",
+          "kind": "question",
+          "score": 0.417
+        }
+      ],
+      "false_same": false,
+      "analysis_brought": null
+    },
+    {
+      "id": "os-6",
+      "group": "out-of-set",
+      "hit_rank": null,
+      "top_score": 0.353,
+      "top_refs": [
+        {
+          "document": "迷你测试卷答案.pdf",
+          "q_from": 5,
+          "title": "三、 解答题",
+          "kind": "answer",
+          "score": 0.353
+        },
+        {
+          "document": "18北京中考数学试卷答案.pdf",
+          "q_from": 20,
+          "title": "三、解答题（本题共68分，第17-22题，每小题5分，第23－26题，每小题6分，第27，28题，每小题7分）解答应写出文字说明、演算步骤或证明过程",
+          "kind": "answer",
+          "score": 0.353
+        }
+      ],
+      "false_same": false,
+      "analysis_brought": null
+    },
+    {
+      "id": "os-7",
+      "group": "out-of-set",
+      "hit_rank": null,
+      "top_score": 0.0,
+      "top_refs": [],
+      "false_same": false,
+      "analysis_brought": null
+    },
+    {
+      "id": "os-8",
+      "group": "out-of-set",
+      "hit_rank": null,
+      "top_score": 0.5,
+      "top_refs": [
+        {
+          "document": "迷你测试卷.pdf",
+          "q_from": 5,
+          "title": "三、 解答题(每小题7分，共14分)",
+          "kind": "question",
+          "score": 0.5
+        },
+        {
+          "document": "18北京中考数学试卷.pdf",
+          "q_from": 19,
+          "title": "三、 解答题(本题共68分，第17-22题，每小题5分，第23-26题，每小题6分，第27，28题，每小题7分）解答应写出文字说明、演算步骤或证明过程",
+          "kind": "question",
+          "score": 0.5
+        }
+      ],
+      "false_same": false,
+      "analysis_brought": null
+    },
+    {
+      "id": "os-9",
+      "group": "out-of-set",
+      "hit_rank": null,
+      "top_score": 0.438,
+      "top_refs": [
+        {
+          "document": "迷你测试卷.pdf",
+          "q_from": 6,
+          "title": "三、 解答题(每小题7分，共14分)",
+          "kind": "question",
+          "score": 0.438
+        },
+        {
+          "document": "18北京中考数学试卷.pdf",
+          "q_from": 26,
+          "title": "三、 解答题(本题共68分，第17-22题，每小题5分，第23-26题，每小题6分，第27，28题，每小题7分）解答应写出文字说明、演算步骤或证明过程",
+          "kind": "question",
+          "score": 0.375
+        }
+      ],
+      "false_same": false,
+      "analysis_brought": null
+    },
+    {
+      "id": "os-10",
+      "group": "out-of-set",
+      "hit_rank": null,
+      "top_score": 0.0,
+      "top_refs": [],
+      "false_same": false,
+      "analysis_brought": null
+    }
+  ]
+}

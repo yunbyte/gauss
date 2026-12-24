@@ -96,6 +96,16 @@ class Settings:
             )
         else:
             self.speech_config_error = None
+        # 知识库嵌入模型的设备策略，语义同 [ocr]/[speech] 的 device。
+        # 配置取值错误同样不抛错，记入 kb_config_error 由功能级错误暴露
+        kb = config.get("kb", {})
+        self.kb_device = str(kb.get("device", "auto"))
+        if self.kb_device not in ("auto", "gpu", "cpu"):
+            self.kb_config_error = (
+                f"[kb] device 取值 {self.kb_device!r} 无效，应为 auto/gpu/cpu"
+            )
+        else:
+            self.kb_config_error = None
         self.models: dict[str, ModelEntry] = {
             alias: ModelEntry(
                 alias,

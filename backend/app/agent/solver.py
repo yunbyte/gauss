@@ -201,23 +201,49 @@ async def solve_stream(
                 )
         # 知识库检索：与复用无关，每轮解题都尝试注入参考资料
         kb_used = False
+        kb_refs: list[dict] = []
         if _kb_enabled():
             try:
-                kb_refs = service.retrieve(search_text)
+                hits, analysis = await service.retrieve_with_analysis(question, ocr_markdown)
             except Exception:  # noqa: BLE001 检索失败不阻断解题
-                kb_refs = []
-            if kb_refs:
-                kb_used = True
-                refs = "\n\n".join(
-                    f"【参考资料{index}】{item['text'][:800]}"
-                    for index, item in enumerate(kb_refs, 1)
+                hits, analysis = [], None
+            blocks = []
+            if analysis:
+                # 同题解析放第一条：参照思路，数字与条件以当前题目为准
+                blocks.append(
+                    "【参考资料1·同题解析】知识库中同题或相近题目的解答，"
+                    "只参照思路与格式，数字与条件一律以当前题目为准：\n\n"
+                    f"{analysis['text']}"
                 )
+                kb_refs.append(
+                    {
+                        "document": analysis["document"],
+                        "locator": analysis["locator"],
+                        "kind": analysis["kind"],
+                    }
+                )
+            for index, item in enumerate(hits, len(blocks) + 1):
+                blocks.append(f"【参考资料{index}】{item['text'][:800]}")
+                locator = item.get("title") or ""
+                if item.get("q_from") is not None:
+                    high = item.get("q_to") or item["q_from"]
+                    locator = (
+                        f"第 {item['q_from']} 题"
+                        if item["q_from"] == high
+                        else f"第 {item['q_from']}-{high} 题"
+                    )
+                kb_refs.append(
+                    {"document": item["filename"], "locator": locator, "kind": item["kind"]}
+                )
+            if blocks:
+                kb_used = True
                 messages.append(
                     {
                         "role": "system",
                         "content": (
                             "以下是知识库中检索到的参考资料，仅供引用；资料与题目无关的"
-                            "部分直接忽略，数字与条件一律以当前题目为准：\n\n" + refs
+                            "部分直接忽略，数字与条件一律以当前题目为准：\n\n"
+                            + "\n\n".join(blocks)
                         ),
                     }
                 )
@@ -251,4 +277,5 @@ async def solve_stream(
         model=model,
         reused=False,
         kb_used=kb_used,
+        kb_refs=kb_refs,
     )

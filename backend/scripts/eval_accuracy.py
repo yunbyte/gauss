@@ -54,17 +54,23 @@ def clean(text: str) -> str:
     """
     text = text.replace("\\left", "").replace("\\right", "")
     text = text.replace("\\geq", ">=").replace("\\leq", "<=").replace("\\neq", "!=")
+    # 短形关系宏须在长形之后替换,否则 \geq 会被 \ge 抢先截断
+    text = text.replace("\\ge", ">=").replace("\\le", "<=")
     text = _FRACTION.sub(r"(\1)/(\2)", text)
     text = _LATEX_DELIMS.sub("", text)
     text = _FUNC_PREFIX.sub("", text)
     text = text.replace("$", "").replace("\\", "")
+    # 解的多写法 x_1/x_2 与 x 同义,剥掉下标归一为同一变量
+    text = re.sub(r"([A-Za-z])_\d+", r"\1", text)
     text = text.replace("×", "*").replace("÷", "/")
+    # 千米/小时类单位斜杠紧跟中文,先于中文清除处理,避免留下悬空的 13/
+    text = re.sub(r"([\u4e00-\u9fff])\s*/\s*([\u4e00-\u9fff])", r"\1\2", text)
     text = _CJK.sub(" ", text)
     text = re.sub(r"\s*([=+\-*/^<>(),;])\s*", r"\1", text)
     text = re.sub(r"\s+", " ", text).strip()
     # 中文语境省略等号的「k 6」补回 k=6；前面是字母才补，不碰纯数字串
     text = re.sub(r"([A-Za-z]\w*) (?=[0-9(])", r"\1=", text)
-    return text.strip(",;")
+    return text.strip(",;+*/ ")
 
 
 def extract_pairs(text: str) -> list[tuple[str, str, str]]:
@@ -82,6 +88,27 @@ def pairs_equal(left: list, right: list) -> bool:
     for (var_l, op_l, val_l), (var_r, op_r, val_r) in zip(left, right):
         if var_l != var_r or op_l != op_r or (val_l != val_r and not sympy_equal(val_l, val_r)):
             return False
+    return True
+
+
+def pairs_match(expected: list, actual: list) -> bool:
+    """期望的每个变量在实得中都有取值,且该变量的全部取值都与期望一致。
+
+    模型会在答案节重述同一取值(如分数后再写小数、解集形式复述),实得
+    三元组因此多于期望;这里按变量聚合比对,重述等价即对,额外取值即错。
+    """
+    from collections import defaultdict
+
+    grouped: dict[str, list[tuple[str, str]]] = defaultdict(list)
+    for var, op, val in actual:
+        grouped[var].append((op, val))
+    for var, op, val in expected:
+        items = grouped.get(var)
+        if not items:
+            return False
+        for actual_op, actual_val in items:
+            if actual_op != op or (actual_val != val and not sympy_equal(actual_val, val)):
+                return False
     return True
 
 
@@ -120,6 +147,8 @@ def grade(expected: str, actual: str) -> tuple[str, str]:
     pairs_left, pairs_right = extract_pairs(left), extract_pairs(right)
     if pairs_left and pairs_right and pairs_equal(pairs_left, pairs_right):
         return "ok", "变量取值一致"
+    if pairs_left and pairs_right and pairs_match(pairs_left, pairs_right):
+        return "ok", "变量取值一致(实得含重述)"
     tuples_left, tuples_right = extract_tuples(left), extract_tuples(right)
     if tuples_left and tuples_right and tuples_left == tuples_right:
         return "ok", "坐标一致"
@@ -140,6 +169,8 @@ def grade(expected: str, actual: str) -> tuple[str, str]:
     numbers_left, numbers_right = extract_numbers(left), extract_numbers(right)
     if numbers_left and numbers_right and numbers_left == numbers_right:
         return "suspect", "数字一致（单位与表述未核，转人工复核）"
+    if numbers_left and numbers_right and set(numbers_left) <= set(numbers_right):
+        return "suspect", "期望值出现于实得（实得多含中间量，转人工复核）"
     return "wrong", "不一致"
 
 

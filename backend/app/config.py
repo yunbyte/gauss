@@ -1,9 +1,12 @@
 """配置加载。
 
-配置分两个文件，均位于仓库根目录：
+配置分两个文件，均位于仓库 deploy/ 目录：
 
 - config.toml 存放非机密内容：默认模型、模型清单、各提供商的 base_url
-- secrets.json 存放各提供商的 API Key，部署时单独提供，不入库
+- secrets.json 存放各提供商的 API Key 与代理地址（proxy_url），部署时单独提供，不入库
+
+提供商可在 config.toml 用 use_proxy = true 标记经代理访问（仅 OpenAI 系需要），
+其余提供商一律直连；请求路径不读环境变量里的代理设置，开发机与服务器行为一致。
 
 两个文件的路径可用环境变量 GAUSS_CONFIG 与 GAUSS_SECRETS 覆盖，
 默认模型可用环境变量 GAUSS_MODEL 覆盖，便于实验时在命令行切换模型。
@@ -26,6 +29,11 @@ from pathlib import Path
 # 仓库根目录，即 backend/ 的上一级
 ROOT_DIR = Path(__file__).resolve().parents[2]
 
+# paddle 显存池上限的最低值(MB)，也是缺省值。实测依据：表格识别开启的
+# 全产线池峰值约 7.3 GB，关闭后约 3.4 GB，各加余量取整
+_OCR_POOL_MIN_TABLE_ON = 10000
+_OCR_POOL_MIN_TABLE_OFF = 4000
+
 
 @dataclass(frozen=True)
 class Provider:
@@ -35,6 +43,8 @@ class Provider:
     base_url: str
     api_key: str = ""
     api_style: str = "chat"
+    # true 表示该提供商的请求经代理访问，代理地址取 secrets.json 的 proxy_url
+    use_proxy: bool = False
 
 
 @dataclass(frozen=True)
@@ -63,6 +73,29 @@ class Settings:
             secrets = json.loads(secrets_path.read_text(encoding="utf-8"))
 
         self.default_model = os.environ.get("GAUSS_MODEL", config["default_model"])
+        # 代理地址与各提供商的密钥同住 secrets.json，属不入库的私密信息
+        self.proxy_url = str(secrets.get("proxy_url", "") or "")
+        # OCR 与语音的设备策略，见 config.toml 的 [ocr]/[speech] 节说明。
+        # 配置取值不合法(设备名未知、池上限低于最低值)不在加载期抛错，
+        # 记入 *_config_error 由引擎以功能级错误暴露，不影响服务启动，
+        # 文字解题等不依赖该引擎的功能照常可用
+        ocr = config.get("ocr", {})
+        self.ocr_device = str(ocr.get("device", "auto"))
+        self.ocr_table_recognition = bool(ocr.get("table_recognition", True))
+        limit = ocr.get("gpu_memory_limit_mb")
+        self.ocr_config_error = self._check_ocr_config(limit)
+        minimum = (
+            _OCR_POOL_MIN_TABLE_ON if self.ocr_table_recognition else _OCR_POOL_MIN_TABLE_OFF
+        )
+        self.ocr_gpu_memory_limit_mb = int(limit) if limit is not None else minimum
+        speech = config.get("speech", {})
+        self.speech_device = str(speech.get("device", "auto"))
+        if self.speech_device not in ("auto", "gpu", "cpu"):
+            self.speech_config_error = (
+                f"[speech] device 取值 {self.speech_device!r} 无效，应为 auto/gpu/cpu"
+            )
+        else:
+            self.speech_config_error = None
         self.models: dict[str, ModelEntry] = {
             alias: ModelEntry(
                 alias,
@@ -79,9 +112,26 @@ class Settings:
                 item["base_url"],
                 api_key=secrets.get(name, {}).get("api_key", ""),
                 api_style=item.get("api_style", "chat"),
+                use_proxy=item.get("use_proxy", False),
             )
             for name, item in config["providers"].items()
         }
+
+    def _check_ocr_config(self, limit) -> str | None:
+        """校验 [ocr] 取值，返回错误说明或 None。cpu 形态不用显存池，跳过下限校验。"""
+        if self.ocr_device not in ("auto", "gpu", "cpu"):
+            return f"[ocr] device 取值 {self.ocr_device!r} 无效，应为 auto/gpu/cpu"
+        if self.ocr_device != "cpu" and limit is not None:
+            minimum = (
+                _OCR_POOL_MIN_TABLE_ON if self.ocr_table_recognition else _OCR_POOL_MIN_TABLE_OFF
+            )
+            if int(limit) < minimum:
+                state = "开启" if self.ocr_table_recognition else "关闭"
+                return (
+                    f"[ocr] gpu_memory_limit_mb={limit} 低于{state}表格识别时的"
+                    f"最低值 {minimum}，请调大上限或关闭表格识别"
+                )
+        return None
 
     def resolve(self, alias: str | None = None) -> tuple[Provider, str]:
         """按别名解析出提供商与真实模型名，别名缺省时使用默认模型。"""
@@ -121,8 +171,8 @@ class Settings:
 
 def load_settings() -> Settings:
     """按环境变量指定的路径加载配置，缺省路径在仓库根目录。"""
-    config_path = Path(os.environ.get("GAUSS_CONFIG") or ROOT_DIR / "config.toml")
-    secrets_path = Path(os.environ.get("GAUSS_SECRETS") or ROOT_DIR / "secrets.json")
+    config_path = Path(os.environ.get("GAUSS_CONFIG") or ROOT_DIR / "deploy" / "config.toml")
+    secrets_path = Path(os.environ.get("GAUSS_SECRETS") or ROOT_DIR / "deploy" / "secrets.json")
     return Settings(config_path, secrets_path)
 
 

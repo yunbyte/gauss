@@ -1,0 +1,37 @@
+# Gauss 服务单元。__USER__ 占位符在安装时替换
+# (安装命令见根目录 Makefile 的 deploy-install 目标,替换须带 /g 标志),
+# 仓库中不出现真实用户名与路径。
+
+[Unit]
+Description=Gauss 中学数学题解答智能体服务
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=__USER__
+WorkingDirectory=/home/__USER__/workspace/apps/gauss/backend
+Environment=GAUSS_CONFIG=/home/__USER__/workspace/apps/gauss/config/config.toml
+Environment=GAUSS_SECRETS=/home/__USER__/workspace/apps/gauss/config/secrets.json
+Environment=GAUSS_DATA=/home/__USER__/workspace/apps/gauss/data
+# 本地模型缓存重定向到部署目录的 models/ 子目录;
+# 服务器访问不了 HuggingFace,模型已预同步,强制离线模式直接使用缓存
+Environment=HF_HOME=/home/__USER__/workspace/apps/gauss/models/huggingface
+Environment=PADDLE_PDX_CACHE_HOME=/home/__USER__/workspace/apps/gauss/models/paddlex
+Environment=NLTK_DATA=/home/__USER__/workspace/apps/gauss/models/nltk_data
+Environment=HF_HUB_OFFLINE=1
+Environment=TRANSFORMERS_OFFLINE=1
+# 模型提供商(DeepSeek/GLM/通义)均为国内直连,无需代理
+# 日志写入部署目录的 log/ 子目录;log/ 目录由部署流程(make deploy-sync)预先创建,
+# systemd 打开日志文件早于任何 Exec 命令,目录缺失会导致启动失败
+StandardOutput=append:/home/__USER__/workspace/apps/gauss/log/gauss.log
+StandardError=append:/home/__USER__/workspace/apps/gauss/log/gauss.log
+# --no-sync 使启动不回写环境:启用 GPU 加速时 paddlepaddle-gpu 与 CUDA 版
+# torch 经手工覆盖安装,不在 lock 内,自动同步会把它们清回 CPU 版;
+# 依赖变更由部署流程显式执行,回退 CPU 重新执行 uv sync --frozen 即可
+ExecStart=/home/__USER__/workspace/apps/gauss/bin/uv run --frozen --no-sync uvicorn app.main:app --host 127.0.0.1 --port 8668
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -16,6 +16,7 @@ import wave
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from app.config import settings
 from app.store.db import MEDIA_DIR
 
 # 裁剪版 MeloTTS 包体在 vendor 目录，见 vendor/MeloTTS/PATCHES.md。
@@ -30,6 +31,14 @@ _BERT_MIX_DIR = Path(__file__).resolve().parents[2] / "vendor" / "models" / "ber
 if _BERT_MIX_DIR.is_dir():
     os.environ.setdefault("GAUSS_BERT_MIX", str(_BERT_MIX_DIR))
 
+# TTS 文本前端的 g2p_en 在导入时无条件联网下载 nltk 数据，且只认 zip 包
+# 形态，与 NLTK_DATA 缓存里的解压目录对不上；离线部署下只会白等到连接
+# 超时并拖住预热。真实数据已随部署预置在缓存中，这里在导入 MeloTTS 链
+# 之前关掉下载入口，数据实际由 nltk.data.find 按目录加载
+import nltk  # noqa: E402
+
+nltk.download = lambda *args, **kwargs: False  # noqa: E402
+
 # 生成音频的输出目录，文件按版本 ID 落盘，多版本并存
 SPEECH_DIR = MEDIA_DIR / "speech"
 SEGMENT_PAUSE_SECONDS = 0.4
@@ -41,14 +50,32 @@ _MODEL = None
 def _get_model():
     """懒加载 MeloTTS 中文模型。首次调用触发 HuggingFace 模型下载。
 
-    device 传 auto 由 MeloTTS 自选：有 CUDA 用 GPU，无 GPU 回落 CPU，
-    同一份代码在两类机器上都能跑。
+    设备跟随 config.toml 的 [speech] device：auto 由 MeloTTS 自选(有
+    CUDA 用 GPU，无 GPU 回落 CPU)；gpu 显式指定，CUDA 不可用时报错
+    不降级；cpu 固定 CPU。torch 无显存池参数，无需上限配置。
     """
     global _MODEL
     if _MODEL is None:
+        if settings.speech_config_error:
+            raise RuntimeError(settings.speech_config_error)
+        device = settings.speech_device
+        if device == "gpu":
+            try:
+                import torch
+
+                assert torch.cuda.is_available()
+            except Exception as exc:
+                raise RuntimeError(
+                    "[speech] 显式 gpu 但 CUDA 不可用，不降级，请调整 [speech] 配置"
+                ) from exc
+            melo_device = "cuda:0"
+        elif device == "cpu":
+            melo_device = "cpu"
+        else:
+            melo_device = "auto"
         from melo.api import TTS
 
-        _MODEL = TTS(language="ZH", device="auto")
+        _MODEL = TTS(language="ZH", device=melo_device)
     return _MODEL
 
 

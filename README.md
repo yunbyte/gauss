@@ -44,7 +44,7 @@ curl --noproxy '*' http://127.0.0.1:8000/healthz
 
 ## 模型配置
 
-根目录 config.toml 定义默认模型、模型别名与各提供商 base_url；密钥在部署时经根目录 secrets.json 单独提供，模板见 secrets.example.json。环境变量 GAUSS_MODEL 可临时覆盖默认模型。连通性验证在 backend/ 目录执行 `uv run python -m scripts.llm_ping`。
+deploy/config.toml 定义默认模型、模型别名与各提供商 base_url；密钥与代理地址在部署时经 deploy/secrets.json 单独提供，模板见 deploy/secrets.example.json。环境变量 GAUSS_MODEL 可临时覆盖默认模型。连通性验证在 backend/ 目录执行 `uv run python -m scripts.llm_ping`。
 
 ## 功能与评测
 

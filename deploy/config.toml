@@ -1,0 +1,96 @@
+# 模型配置。密钥不放在这里，部署时经 deploy/secrets.json 提供。
+# 默认模型为 deepseek-flash：国内直连，视觉与工具调用齐备；
+# OpenAI 系保留作备选，标记 use_proxy 经代理访问，代理地址在 secrets.json。
+#
+# 接口风格两种，都在提供商上声明，模型条目可用 api_style 覆盖：
+# - chat        传统对话补全接口，全部提供商的通用路径
+# - responses   新一代接口，推理模型带工具调用（如 gpt-6.3-astra）只能走它
+# params 是附加到该模型每次请求的额外参数。
+
+default_model = "deepseek-flash"
+
+# 模型别名：provider 指向下方的提供商，model 是请求时使用的真实模型名。
+# 别名含点，作为表名必须加引号。
+[models."glm-4.6v-flash"]
+provider = "glm"
+model = "glm-4.6v-flash"
+
+[models."glm-4.6v"]
+provider = "glm"
+model = "glm-4.6v"
+
+# 智谱 Responses 接口入口与 chat 不同，单独一个提供商
+[models."glm-5.4"]
+provider = "glm-responses"
+model = "glm-5.4"
+
+[models."gpt-4o"]
+provider = "openai"
+model = "gpt-4o"
+
+[models."gpt-5.5"]
+provider = "openai"
+model = "gpt-5.5"
+
+# 带推理模型在 chat 接口上工具调用与默认推理档冲突，须显式关掉推理
+[models."gpt-6-sol"]
+provider = "openai"
+model = "gpt-6-sol"
+params = { reasoning_effort = "none" }
+
+# 旗舰：chat 接口不允许推理与工具并存，只能走 responses
+[models."gpt-6.3-astra"]
+provider = "openai"
+model = "gpt-6.3-astra"
+api_style = "responses"
+
+# DeepSeek：视觉（带图题）与工具调用都在 flash 上，v4-pro 是文本旗舰；
+# 思考模式默认开启，经 responses 接口与工具调用并存；密钥未配置前前端不显示
+[models."deepseek-flash"]
+provider = "deepseek"
+model = "deepseek-flash"
+
+[models."deepseek-v4-pro"]
+provider = "deepseek"
+model = "deepseek-v4-pro"
+
+# OCR 识别的设备与显存策略。
+# device: auto=加载时探测空闲显存,达标走 GPU、不足回落 CPU,运行中显存
+#         耗尽自动转 CPU(进程重启后恢复探测);gpu=显式要求,显存不足报错
+#         不降级;cpu=固定 CPU,占用内存条约 3~4 GB,无显存参数。
+# table_recognition: 表格区域是否经表格模型转 Markdown。开启需 GPU 形态
+#         空闲显存约 7.8 GB(全产线池峰值实测约 7.3 GB),8 GB 显存的卡
+#         独占也贴边,建议关闭,表格题由解题多模态大模型直接读原图兜底;
+#         显存 11 GB 以上的机器可改 true 走精确路线。
+# gpu_memory_limit_mb: paddle 显存池上限,默认值即最低值——表格开 10000、
+#         关 4000;显式配置低于最低值启动时报配置错误(OCR 功能级,服务
+#         不受影响)。cpu 形态下此参数被忽略。
+[ocr]
+device = "auto"
+table_recognition = false
+gpu_memory_limit_mb = 4000
+
+# 语音合成(MeloTTS/torch)的设备,语义同 [ocr] 的 device;torch 显存占用
+# 约 0.5 GB 且按需分配,无池上限参数
+[speech]
+device = "auto"
+
+# 提供商：全部经 OpenAI 兼容接口访问。
+[providers.glm]
+base_url = "https://open.bigmodel.cn/api/paas/v4"
+
+[providers.glm-responses]
+base_url = "https://open.bigmodel.cn/api/v1"
+api_style = "responses"
+
+[providers.openai]
+base_url = "https://api.openai.com/v1"
+# 唯一经代理访问的提供商，代理地址取 secrets.json 的 proxy_url
+use_proxy = true
+
+[providers.qwen]
+base_url = "https://dashscope.aliyuncs.com/compatible-mode/v1"
+
+[providers.deepseek]
+base_url = "https://api.deepseek.com"
+api_style = "responses"

@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import httpx
 from openai import AsyncOpenAI
 
 from app.config import settings
@@ -17,7 +18,19 @@ from app.config import settings
 def get_client(alias: str | None = None) -> tuple[AsyncOpenAI, str]:
     """按模型别名返回 (客户端, 真实模型名)。"""
     provider, model = settings.resolve(alias)
-    client = AsyncOpenAI(base_url=provider.base_url, api_key=provider.api_key)
+    # 解题与动画生成是分钟级的长生成,默认连接超时(5 秒)过短,整体放宽到
+    # 600 秒;上游偶发抖动靠 SDK 层重试吸收。timeout 须同时给 httpx 客户端
+    # 与 openai 客户端:后者自定义 http_client 后底层不再取用前者的 timeout,
+    # 而每次请求的超时选项又来自 openai 客户端的 timeout 参数
+    # 代理按提供商在 config.toml 用 use_proxy 标记,地址取 secrets.json 的
+    # proxy_url;trust_env=False 不读环境变量,开发机与服务器行为一致
+    http = httpx.AsyncClient(
+        proxy=settings.proxy_url if provider.use_proxy else None,
+        timeout=600.0,
+        trust_env=False,
+    )
+    client = AsyncOpenAI(base_url=provider.base_url, api_key=provider.api_key,
+                         http_client=http, timeout=600.0, max_retries=6)
     return client, model
 
 

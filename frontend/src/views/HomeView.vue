@@ -1,9 +1,9 @@
 <script setup lang="ts">
-// 聊天主页面：会话侧栏（可删除）、消息流、多版本语音/动画与模型选择。
-// 生成类任务（解题流/语音/动画）的进行时状态在 jobs 注册表里，
+// 聊天主页面：会话侧栏（可删除）、消息流、讲题视频与模型选择。
+// 生成类任务（解题流/讲题视频）的进行时状态在 jobs 注册表里，
 // 按会话与消息 ID 键控：切换会话重建消息列表后状态不丢，任务在后端
-// 继续跑，切回来能看到进行中或已完成的结果。语音与动画是多版本
-// 模型：每次生成新增一版，历史版本折叠可回看，可单独删除。
+// 继续跑，切回来能看到进行中或已完成的结果。讲题视频是语音与动画
+// 统一的讲解产物：旁白+板书+图形带字幕成片，每条消息至多一版。
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import ChatInput from '@/components/ChatInput.vue'
 import DotsMenu from '@/components/DotsMenu.vue'
@@ -12,23 +12,21 @@ import {
   createSession,
   deleteKbDocument,
   deleteSession as deleteSessionApi,
-  deleteTask,
+  deleteVideo,
   fetchKbDocuments,
   fetchModels,
-  fetchTask,
+  fetchVideo,
   getSession,
   listSessions,
-  requestAnimation,
-  requestSpeech,
+  requestVideo,
   solveStream,
   uploadKbDocument,
-  type AnimTask,
   type KbDocument,
   type ModelInfo,
   type SessionInfo,
-  type SpeechVersion,
+  type VideoTask,
 } from '@/api'
-import { jobs, pollingTasks, type SolveJob } from '@/jobs'
+import { jobs, videoPolling, type SolveJob } from '@/jobs'
 import type { ChatSendPayload } from '@/types'
 
 interface ChatMessage {
@@ -122,19 +120,16 @@ async function openSession(id: string) {
   activeId.value = id
   localStorage.setItem(ACTIVE_KEY, id)
   messages.value = mapDetailMessages(detail)
-  // 刷新恢复：把服务端记录的语音版本与动画任务灌回注册表，
-  // 未完成的动画任务继续轮询，进度不因刷新丢失
+  // 刷新恢复：把服务端记录的讲题视频任务灌回注册表，
+  // 未完成的任务继续轮询，进度不因刷新丢失
   for (const m of detail.messages) {
     if (m.role !== 'assistant' || !m.id) continue
-    if (m.speeches?.length) jobs.speechVersions.set(m.id, m.speeches)
-    if (m.tasks?.length) {
-      const ids: number[] = []
-      for (const t of m.tasks) {
-        jobs.anims.set(t.id, t)
-        ids.push(t.id)
-        if (t.status === 'pending' || t.status === 'rendering') void pollTask(t.id)
+    if (m.videos?.length) {
+      const video = m.videos[0]!
+      jobs.videos.set(m.id, video)
+      if (video.status === 'pending' || video.status === 'running') {
+        void pollVideo(video.id, m.id)
       }
-      jobs.animTasksByMessage.set(m.id, ids)
     }
   }
   await scrollToBottom(true)
@@ -148,7 +143,7 @@ function newSession() {
 
 // 删除会话：确认后级联清理；删的是当前会话则回到新会话状态
 async function removeSession(id: string) {
-  if (!window.confirm('确定删除该会话？消息、语音与动画将一并清除。')) return
+  if (!window.confirm('确定删除该会话？消息与讲题视频将一并清除。')) return
   try {
     await deleteSessionApi(id)
   } catch (e) {
@@ -255,7 +250,7 @@ async function onSend(payload: ChatSendPayload) {
     job.streaming = false
     job.stageLabel = undefined
     // 流已结束：以服务端持久化数据为准刷新当前会话的消息列表，
-    // 解答气泡（含语音讲解/动画演示按钮）只此一份，不会出现双气泡
+    // 解答气泡（含讲题视频入口）只此一份，不会出现双气泡
     if (job.sessionId === activeId.value) {
       try {
         const detail = await getSession(job.sessionId)
@@ -283,125 +278,83 @@ async function onSend(payload: ChatSendPayload) {
   }
 }
 
-function speechVersionsOf(msg: ChatMessage): SpeechVersion[] {
-  return msg.id ? (jobs.speechVersions.get(msg.id) ?? []) : []
+// ---------- 讲题视频：旁白+板书+图形的带语音讲解，生成幂等 ----------
+// 阶段标签与后端 pipeline 的 stage 字段一一对应
+const VIDEO_STAGE_LABELS: Record<string, string> = {
+  storyboard: '编写分镜',
+  audio: '逐段配音',
+  render: '渲染画面',
+  fallback: '保底渲染',
+  subtitle: '烧录字幕',
 }
 
-function speechBusyOf(msg: ChatMessage): boolean {
-  return msg.id ? (jobs.speechBusy.get(msg.id) ?? false) : false
+function videoOf(msg: ChatMessage): VideoTask | undefined {
+  return msg.id ? jobs.videos.get(msg.id) : undefined
 }
 
-// 每条解答至多一版语音的播放器引用
-const speechEls = new Map<number, HTMLAudioElement>()
+function videoRunning(msg: ChatMessage): boolean {
+  const task = videoOf(msg)
+  return !!task && (task.status === 'pending' || task.status === 'running')
+}
 
-function setSpeechEl(id: number | undefined, el: unknown) {
+function videoStageLabel(task: VideoTask): string {
+  return VIDEO_STAGE_LABELS[task.stage] ?? '排队'
+}
+
+// 成片播放器引用，供后续「点击重新播放」类交互使用
+const lectureEls = new Map<number, HTMLVideoElement>()
+
+function setLectureEl(id: number | undefined, el: unknown) {
   if (!id) return
-  if (el) speechEls.set(id, el as HTMLAudioElement)
-  else speechEls.delete(id)
+  if (el) lectureEls.set(id, el as HTMLVideoElement)
+  else lectureEls.delete(id)
 }
 
-// 语音讲解：未生成则生成并自动播放；已生成则直接播放
-async function speak(msg: ChatMessage) {
-  if (!msg.id || busy.value || speechBusyOf(msg)) return
-  if (speechVersionsOf(msg).length) {
-    speechEls.get(msg.id)?.play().catch(() => {})
+// 讲解视频按钮：每条消息至多一版。已有成片时点击即重新播放；
+// 没有成片（或上一版失败）时点击生成——重新生成必须先删除既有成片
+async function makeVideo(msg: ChatMessage) {
+  if (!msg.id || busy.value || videoRunning(msg)) return
+  const existing = videoOf(msg)
+  if (existing?.status === 'success') {
+    lectureEls.get(msg.id)?.play().catch(() => {})
     return
   }
-  jobs.speechBusy.set(msg.id, true)
-  jobs.speechErrors.delete(msg.id)
   try {
-    const { versions } = await requestSpeech(msg.id)
-    jobs.speechVersions.set(msg.id, versions)
-    await nextTick()
-    speechEls.get(msg.id)?.play().catch(() => {})
+    const task = await requestVideo(msg.id)
+    jobs.videos.set(msg.id, task)
+    if (task.status === 'pending' || task.status === 'running') await pollVideo(task.id, msg.id)
   } catch (e) {
-    jobs.speechErrors.set(msg.id, e instanceof Error ? e.message : '语音生成失败')
-  } finally {
-    jobs.speechBusy.set(msg.id, false)
+    msg.error = e instanceof Error ? e.message : '视频任务失败'
   }
 }
 
-function animTasksOf(msg: ChatMessage): AnimTask[] {
-  if (!msg.id) return []
-  return (jobs.animTasksByMessage.get(msg.id) ?? []).map((tid) => jobs.anims.get(tid)!).filter(Boolean)
-}
-
-// 展开中的是最新一版；折叠的历史版按生成顺序编为 历史动画1..N-1
-function animTotal(msg: ChatMessage): number {
-  return animTasksOf(msg).length
-}
-
-function hasAnimSuccess(msg: ChatMessage): boolean {
-  return animTasksOf(msg).some((t) => t.status === 'success')
-}
-
-// 最新一版成片的播放器引用，「动画演示」按钮点击即播放
-const videoEls = new Map<number, HTMLVideoElement>()
-
-function setVideoEl(id: number | undefined, el: unknown) {
-  if (!id) return
-  if (el) videoEls.set(id, el as HTMLVideoElement)
-  else videoEls.delete(id)
-}
-
-function playLatestAnim(msg: ChatMessage) {
-  if (!msg.id) return
-  videoEls.get(msg.id)?.play().catch(() => {})
-}
-
-function animRendering(msg: ChatMessage): AnimTask | undefined {
-  return animTasksOf(msg).find((t) => t.status === 'pending' || t.status === 'rendering')
-}
-
-function animAttempt(msg: ChatMessage): number {
-  return animRendering(msg)?.attempt ?? 0
-}
-
-// 创建一次全新的动画渲染任务并轮询到终态；轮询写注册表，切会话不丢
-async function animate(msg: ChatMessage) {
-  if (!msg.id || busy.value) return
-  if (animRendering(msg)) return
-  try {
-    const { task_id } = await requestAnimation(msg.id)
-    jobs.animTasksByMessage.set(msg.id, [
-      task_id,
-      ...(jobs.animTasksByMessage.get(msg.id) ?? []),
-    ])
-    jobs.anims.set(task_id, await fetchTask(task_id))
-    await pollTask(task_id)
-  } catch (e) {
-    msg.error = e instanceof Error ? e.message : '动画任务失败'
-  }
-}
-
-// 轮询一个动画任务直到终态，状态持续写注册表；多处触发共用且去重
-async function pollTask(taskId: number) {
-  if (pollingTasks.has(taskId)) return
-  pollingTasks.add(taskId)
+// 轮询一个视频任务直到终态，状态持续写注册表，切会话不丢
+async function pollVideo(videoId: number, messageId: number) {
+  if (videoPolling.has(videoId)) return
+  videoPolling.add(videoId)
   try {
     for (;;) {
-      await new Promise((r) => setTimeout(r, 2500))
-      const task = await fetchTask(taskId)
-      jobs.anims.set(taskId, task)
+      await new Promise((r) => setTimeout(r, 3000))
+      const task = await fetchVideo(videoId)
+      jobs.videos.set(messageId, task)
       if (task.status === 'success' || task.status === 'failed') return
     }
   } finally {
-    pollingTasks.delete(taskId)
+    videoPolling.delete(videoId)
   }
 }
 
-// 删除一次动画任务及其成片
-async function removeAnim(msg: ChatMessage, task: AnimTask) {
-  if (!msg.id) return
+// 删除讲题视频任务及其成片
+async function removeVideo(msg: ChatMessage) {
+  const task = videoOf(msg)
+  if (!msg.id || !task) return
   try {
-    await deleteTask(task.id)
+    await deleteVideo(task.id)
   } catch (e) {
     msg.error = e instanceof Error ? e.message : '删除失败'
     return
   }
-  const ids = (jobs.animTasksByMessage.get(msg.id) ?? []).filter((tid) => tid !== task.id)
-  jobs.animTasksByMessage.set(msg.id, ids)
-  jobs.anims.delete(task.id)
+  jobs.videos.delete(msg.id)
 }
 
 // ---------- 知识库面板：上传、列表与解析状态轮询 ----------
@@ -481,7 +434,7 @@ onUnmounted(() => window.clearInterval(kbTimer))
     <aside class="sidebar">
       <div class="brand">
         <h1 class="brand-title">Gauss</h1>
-        <p class="brand-sub">中学数学题解答助手</p>
+        <p class="brand-sub">中学数学题智能解答助手</p>
       </div>
       <button type="button" class="new-btn" @click="newSession">＋ 新会话</button>
       <button type="button" class="new-btn" @click="openKb">知识库</button>
@@ -546,88 +499,39 @@ onUnmounted(() => window.clearInterval(kbTimer))
             <p v-if="msg.reused" class="reused-tag">♻ 已复用题库解答</p>
             <p v-if="msg.kbUsed" class="reused-tag kb-tag">📚 已参考知识库</p>
 
-            <div v-if="msg.id && msg.text" class="speech-row">
-              <button
-                type="button"
-                class="speech-btn"
-                :disabled="speechBusyOf(msg) || busy"
-                @click="speak(msg)"
-              >
-                {{ speechBusyOf(msg) ? '生成语音中……' : '语音讲解' }}
-              </button>
-              <p v-if="jobs.speechErrors.get(msg.id)" class="error">
-                {{ jobs.speechErrors.get(msg.id) }}
-              </p>
-              <audio
-                v-if="speechVersionsOf(msg).length"
-                :src="speechVersionsOf(msg)[0]!.url"
-                controls
-                class="speech-audio"
-                :ref="(el) => setSpeechEl(msg.id, el)"
-              />
-            </div>
 
             <div v-if="msg.id && msg.text" class="anim-row">
+              <!-- 按钮常驻：无成片时点击生成，有成片时点击重新播放 -->
               <button
-                v-if="!hasAnimSuccess(msg)"
                 type="button"
                 class="speech-btn"
-                :disabled="busy || !!animRendering(msg)"
-                @click="animate(msg)"
+                :disabled="busy || videoRunning(msg)"
+                @click="makeVideo(msg)"
               >
-                {{
-                  animRendering(msg)
-                    ? `渲染中（第 ${animAttempt(msg)} 次尝试）……`
-                    : '动画演示'
-                }}
+                {{ videoRunning(msg) ? `生成中（${videoStageLabel(videoOf(msg)!)}）……` : '视频讲解' }}
               </button>
-              <template v-else>
-                <button type="button" class="speech-btn anim-play-btn" @click="playLatestAnim(msg)">
-                  动画演示
-                </button>
-                <button
-                  type="button"
-                  class="speech-btn"
-                  :disabled="busy || !!animRendering(msg)"
-                  @click="animate(msg)"
-                >
-                  {{
-                    animRendering(msg)
-                      ? `渲染中（第 ${animAttempt(msg)} 次尝试）……`
-                      : '重新生成演示动画'
-                  }}
-                </button>
+              <p
+                v-if="videoOf(msg)?.status === 'pending' || videoOf(msg)?.status === 'running'"
+                class="stage"
+              >
+                讲解视频生成中：{{ videoStageLabel(videoOf(msg)!) }}……
+              </p>
+              <template v-if="videoOf(msg)?.status === 'success'">
+                <p class="anim-caption">视频讲解（带语音与字幕，删除后可重新生成）</p>
+                <div class="anim-block">
+                  <video
+                    :src="videoOf(msg)!.video_url"
+                    controls
+                    class="anim-video lecture-video"
+                    :ref="(el) => setLectureEl(msg.id, el)"
+                  ></video>
+                  <DotsMenu item-label="删除该视频" title="讲解视频操作" @action="removeVideo(msg)" />
+                </div>
               </template>
+              <p v-if="videoOf(msg)?.status === 'failed'" class="anim-error">
+                {{ videoOf(msg)!.error }}
+              </p>
             </div>
-            <template v-for="(t, j) in animTasksOf(msg)" :key="t.id">
-              <details v-if="j > 0" class="old-anim">
-                <summary>历史动画{{ j }}</summary>
-                <div class="old-anim-body">
-                  <div class="anim-block">
-                    <video v-if="t.video_url" :src="t.video_url" controls class="anim-video"></video>
-                    <DotsMenu item-label="删除该动画" title="动画操作" @action="removeAnim(msg, t)" />
-                  </div>
-                </div>
-              </details>
-              <template v-else>
-                <p v-if="t.status === 'pending' || t.status === 'rendering'" class="stage">
-                  渲染中（第 {{ animAttempt(msg) }} 次尝试）……
-                </p>
-                <p v-if="t.status === 'failed'" class="anim-error">{{ t.error }}</p>
-                <div v-if="t.video_url" class="anim-current">
-                  <p class="anim-caption">动画{{ animTotal(msg) }}</p>
-                  <div class="anim-block">
-                    <video
-                      :src="t.video_url"
-                      controls
-                      class="anim-video"
-                      :ref="(el) => setVideoEl(msg.id, el)"
-                    ></video>
-                    <DotsMenu item-label="删除该动画" title="动画操作" @action="removeAnim(msg, t)" />
-                  </div>
-                </div>
-              </template>
-            </template>
             <p v-if="msg.error" class="error">{{ msg.error }}</p>
           </div>
         </div>
@@ -898,23 +802,6 @@ onUnmounted(() => window.clearInterval(kbTimer))
   color: #1a7f4b;
 }
 
-.speech-row {
-  margin-top: 0.5rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-}
-
-.speech-row > .speech-btn {
-  align-self: flex-start;
-}
-
-.version-row {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
 .speech-btn {
   border: 1px solid var(--color-border);
   background: #e7edf6;
@@ -930,12 +817,6 @@ onUnmounted(() => window.clearInterval(kbTimer))
   cursor: wait;
 }
 
-.speech-audio {
-  height: 2rem;
-  flex: 1;
-  min-width: 0;
-}
-
 .anim-row {
   margin-top: 0.6rem;
   display: flex;
@@ -944,26 +825,12 @@ onUnmounted(() => window.clearInterval(kbTimer))
   flex-wrap: wrap;
 }
 
-.old-anim {
-  margin-bottom: 0.4rem;
-  font-size: 0.85rem;
-}
-
-.old-anim summary {
-  cursor: pointer;
-  opacity: 0.65;
-}
-
-.old-anim-body {
-  margin-top: 0.4rem;
-}
-
-/* 视频与 ⋯ 菜单同一行底对齐：菜单物理上钉在视频右侧，不会飘走 */
+/* 视频占满回答框内的一行，⋯ 菜单钉在视频右侧底对齐，不会飘走 */
 .anim-block {
-  display: inline-flex;
+  display: flex;
   align-items: flex-end;
   gap: 0.4rem;
-  max-width: 100%;
+  width: 100%;
 }
 
 .anim-caption {
@@ -985,6 +852,12 @@ onUnmounted(() => window.clearInterval(kbTimer))
   border-radius: 10px;
   border: 1px solid var(--color-border);
   margin-bottom: 0;
+}
+
+/* 讲解视频 16:9 成片：撑满回答框内的宽度，只给右侧 ⋯ 菜单让位 */
+.lecture-video {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .error {

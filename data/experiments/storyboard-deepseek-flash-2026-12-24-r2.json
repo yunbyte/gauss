@@ -1,0 +1,3376 @@
+{
+  "model": "deepseek-flash",
+  "date": "2026-12-24",
+  "problems_file": "data/problems-m3.jsonl",
+  "total": 30,
+  "passed": 30,
+  "failed": 0,
+  "pass_rate": 1.0,
+  "failure_kinds": {
+    "parse": 0,
+    "schema": 0,
+    "network": 0
+  },
+  "items": [
+    {
+      "question": "解方程：2x + 3 = 11",
+      "ok": true,
+      "seconds": 4.0,
+      "title": "解一元一次方程",
+      "scene_count": 5,
+      "storyboard": {
+        "question_type": "equation",
+        "title": "解一元一次方程",
+        "scenes": [
+          {
+            "phase": "intro",
+            "effect": "write",
+            "speech": "我们来看这道题：解方程 2x 加 3 等于 11。我们的目标是求出 x 的值，让这个等式成立。",
+            "lines": [
+              "解方程：2x + 3 = 11",
+              "目标：求 x 的值"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第一步，方程两边同时减去 3，把左边这个常数项 3 移到右边，左边就只剩下 2x，右边变成 11 减 3 等于 8。",
+            "lines": [
+              "解方程：2x + 3 = 11",
+              "两边减 3：2x = 11 - 3",
+              "得：2x = 8"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第二步，把未知数的系数化为一。方程两边同时除以 2，左边 2x 除以 2 得 x，右边 8 除以 2 得 4，所以 x 等于 4。",
+            "lines": [
+              "解方程：2x + 3 = 11",
+              "两边减 3：2x = 11 - 3",
+              "得：2x = 8",
+              "两边除以 2：x = 8 ÷ 2",
+              "得：x = 4"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "highlight",
+            "speech": "我们来检验一下。把 x 等于 4 代回原方程的左边，2 乘 4 加 3 等于 11，正好和右边相等，说明这个解是正确的。",
+            "lines": [
+              "解方程：2x + 3 = 11",
+              "两边减 3：2x = 11 - 3",
+              "得：2x = 8",
+              "两边除以 2：x = 8 ÷ 2",
+              "得：x = 4",
+              "检验：2×4 + 3 = 11 ✓"
+            ],
+            "highlight": [
+              6
+            ],
+            "figure": null
+          },
+          {
+            "phase": "conclusion",
+            "effect": "write",
+            "speech": "所以，这个一元一次方程的解就是 x 等于 4。",
+            "lines": [
+              "解方程：2x + 3 = 11",
+              "两边减 3：2x = 11 - 3",
+              "得：2x = 8",
+              "两边除以 2：x = 8 ÷ 2",
+              "得：x = 4",
+              "检验：2×4 + 3 = 11 ✓",
+              "解：x = 4"
+            ],
+            "highlight": [
+              7
+            ],
+            "figure": null
+          }
+        ]
+      }
+    },
+    {
+      "question": "解方程：3(x - 2) = 5 - x",
+      "ok": true,
+      "seconds": 5.9,
+      "title": "解一元一次方程",
+      "scene_count": 7,
+      "storyboard": {
+        "question_type": "equation",
+        "title": "解一元一次方程",
+        "scenes": [
+          {
+            "phase": "intro",
+            "effect": "write",
+            "speech": "我们来看这道题：解方程 3 乘括号 x 减 2 的差，等于 5 减 x。我们的目标是求出 x 的值，让等式两边相等。",
+            "lines": [
+              "解方程：3(x - 2) = 5 - x",
+              "目标：求 x"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第一步，去括号。用 3 分别乘括号里的每一项，3 乘 x 得 3x，3 乘负 2 得负 6，所以得到 3x 减 6 等于 5 减 x。",
+            "lines": [
+              "解方程：3(x - 2) = 5 - x",
+              "去括号：3x - 6 = 5 - x"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第二步，移项。把右边的负 x 移到左边变成正 x，把左边的负 6 移到右边变成正 6，得到 3x 加 x 等于 5 加 6。",
+            "lines": [
+              "解方程：3(x - 2) = 5 - x",
+              "去括号：3x - 6 = 5 - x",
+              "移项：3x + x = 5 + 6"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第三步，合并同类项。左边 3x 加 x 等于 4x，右边 5 加 6 等于 11，所以方程化简为 4x 等于 11。",
+            "lines": [
+              "解方程：3(x - 2) = 5 - x",
+              "去括号：3x - 6 = 5 - x",
+              "移项：3x + x = 5 + 6",
+              "合并同类项：4x = 11"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第四步，系数化为一。两边同时除以 4，得到 x 等于 4 分之 11。",
+            "lines": [
+              "解方程：3(x - 2) = 5 - x",
+              "去括号：3x - 6 = 5 - x",
+              "移项：3x + x = 5 + 6",
+              "合并同类项：4x = 11",
+              "两边除以 4：x = 11/4"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "highlight",
+            "speech": "我们把结果代回原方程检验。左边是 3 乘 4 分之 11 减 2 的差，等于 3 乘 4 分之 3，等于 4 分之 9；右边是 5 减 4 分之 11，也等于 4 分之 9。两边相等，解是对的。",
+            "lines": [
+              "解方程：3(x - 2) = 5 - x",
+              "去括号：3x - 6 = 5 - x",
+              "移项：3x + x = 5 + 6",
+              "合并同类项：4x = 11",
+              "两边除以 4：x = 11/4",
+              "检验：左边 3×(11/4 - 2) = 9/4",
+              "右边 5 - 11/4 = 9/4，两边相等 ✓"
+            ],
+            "highlight": [
+              6,
+              7
+            ],
+            "figure": null
+          },
+          {
+            "phase": "conclusion",
+            "effect": "highlight",
+            "speech": "所以，这个方程的解是 x 等于 4 分之 11。",
+            "lines": [
+              "解方程：3(x - 2) = 5 - x",
+              "去括号：3x - 6 = 5 - x",
+              "移项：3x + x = 5 + 6",
+              "合并同类项：4x = 11",
+              "两边除以 4：x = 11/4",
+              "检验：左边 3×(11/4 - 2) = 9/4",
+              "右边 5 - 11/4 = 9/4，两边相等 ✓",
+              "解：x = 11/4"
+            ],
+            "highlight": [
+              8
+            ],
+            "figure": null
+          }
+        ]
+      }
+    },
+    {
+      "question": "解方程组：x + y = 7，x - y = 3",
+      "ok": true,
+      "seconds": 5.7,
+      "title": "解二元一次方程组",
+      "scene_count": 6,
+      "storyboard": {
+        "question_type": "equation",
+        "title": "解二元一次方程组",
+        "scenes": [
+          {
+            "phase": "intro",
+            "effect": "write",
+            "speech": "我们先看题目：解方程组，x 加 y 等于 7，x 减 y 等于 3。目标是分别求出 x 和 y 的值。",
+            "lines": [
+              "解方程组：x + y = 7",
+              "x - y = 3"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第一步，把两个方程左右两边分别相加。y 加负 y 等于 0，x 加 x 等于 2x，右边 7 加 3 等于 10，得到 2x 等于 10。",
+            "lines": [
+              "解方程组：x + y = 7",
+              "x - y = 3",
+              "两式相加：2x = 10"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第二步，两边同时除以 2，系数化为一，解得 x 等于 5。",
+            "lines": [
+              "解方程组：x + y = 7",
+              "x - y = 3",
+              "两式相加：2x = 10",
+              "两边除以 2：x = 5"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第三步，把 x 等于 5 代入第一个方程，得到 5 加 y 等于 7。移项后解得 y 等于 2。",
+            "lines": [
+              "解方程组：x + y = 7",
+              "x - y = 3",
+              "两式相加：2x = 10",
+              "两边除以 2：x = 5",
+              "代入第一式：5 + y = 7",
+              "解得：y = 2"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "highlight",
+            "speech": "我们来检验。把 x 等于 5、y 等于 2 代回两个方程，5 加 2 等于 7，5 减 2 等于 3，两个方程都成立，说明解对了。",
+            "lines": [
+              "解方程组：x + y = 7",
+              "x - y = 3",
+              "两式相加：2x = 10",
+              "两边除以 2：x = 5",
+              "代入第一式：5 + y = 7",
+              "解得：y = 2",
+              "检验：5+2=7 ✓，5-2=3 ✓"
+            ],
+            "highlight": [
+              7
+            ],
+            "figure": null
+          },
+          {
+            "phase": "conclusion",
+            "effect": "write",
+            "speech": "所以，这个方程组的解是 x 等于 5，y 等于 2。",
+            "lines": [
+              "解方程组：x + y = 7",
+              "x - y = 3",
+              "两式相加：2x = 10",
+              "两边除以 2：x = 5",
+              "代入第一式：5 + y = 7",
+              "解得：y = 2",
+              "检验：5+2=7 ✓，5-2=3 ✓",
+              "所以：x = 5，y = 2"
+            ],
+            "highlight": [
+              8
+            ],
+            "figure": null
+          }
+        ]
+      }
+    },
+    {
+      "question": "解方程：x^2 - 5x + 6 = 0",
+      "ok": true,
+      "seconds": 10.5,
+      "title": "解一元二次方程",
+      "scene_count": 6,
+      "storyboard": {
+        "question_type": "equation",
+        "title": "解一元二次方程",
+        "scenes": [
+          {
+            "phase": "intro",
+            "effect": "write",
+            "speech": "我们来解这个一元二次方程：x 的平方减 5x 加 6 等于 0。我们的目标是求出能让等式成立的 x 的值。",
+            "lines": [
+              "解方程：x² - 5x + 6 = 0"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "先看常数项是 6，一次项系数是 -5。我们需要找两个数，让它们的乘积等于 6，和等于 -5，很容易想到 -2 和 -3。",
+            "lines": [
+              "解方程：x² - 5x + 6 = 0",
+              "找两数：积 6，和 -5 → -2 和 -3"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "找到这两个数，就能把左边因式分解，写成 x 减 2 乘 x 减 3 等于 0。我们可以展开检查一下，正好回到原来的式子。",
+            "lines": [
+              "解方程：x² - 5x + 6 = 0",
+              "找两数：积 6，和 -5 → -2 和 -3",
+              "因式分解：(x - 2)(x - 3) = 0"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "两个因式相乘等于 0，那么至少有一个因式等于 0。所以 x 减 2 等于 0，或者 x 减 3 等于 0。",
+            "lines": [
+              "解方程：x² - 5x + 6 = 0",
+              "找两数：积 6，和 -5 → -2 和 -3",
+              "因式分解：(x - 2)(x - 3) = 0",
+              "x - 2 = 0 或 x - 3 = 0"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "highlight",
+            "speech": "分别解这两个简单的一元一次方程，就得到 x 等于 2，或者 x 等于 3。",
+            "lines": [
+              "解方程：x² - 5x + 6 = 0",
+              "找两数：积 6，和 -5 → -2 和 -3",
+              "因式分解：(x - 2)(x - 3) = 0",
+              "x - 2 = 0 或 x - 3 = 0",
+              "解得：x = 2 或 x = 3"
+            ],
+            "highlight": [
+              5
+            ],
+            "figure": null
+          },
+          {
+            "phase": "conclusion",
+            "effect": "highlight",
+            "speech": "把 x 等于 2 和 x 等于 3 分别代回原方程，左边都等于 0，等式成立。所以原方程的解是 x 等于 2 或 x 等于 3。",
+            "lines": [
+              "解方程：x² - 5x + 6 = 0",
+              "找两数：积 6，和 -5 → -2 和 -3",
+              "因式分解：(x - 2)(x - 3) = 0",
+              "x - 2 = 0 或 x - 3 = 0",
+              "解得：x = 2 或 x = 3",
+              "检验：x=2 和 x=3 代入原方程都成立 ✓",
+              "答：x = 2 或 x = 3"
+            ],
+            "highlight": [
+              7
+            ],
+            "figure": null
+          }
+        ]
+      }
+    },
+    {
+      "question": "解方程：4x^2 - 12x + 9 = 0",
+      "ok": true,
+      "seconds": 25.4,
+      "title": "用完全平方式解方程",
+      "scene_count": 7,
+      "storyboard": {
+        "question_type": "equation",
+        "title": "用完全平方式解方程",
+        "scenes": [
+          {
+            "phase": "intro",
+            "effect": "write",
+            "speech": "我们先看题目：解方程 4 乘 x 的平方减 12 x 加 9 等于 0。这是一个一元二次方程，我们要找到让等式成立的 x 的值。",
+            "lines": [
+              "解方程：4x² − 12x + 9 = 0"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第一步，观察首尾两项：4 x 的平方等于 2x 的平方，9 等于 3 的平方。再看中间项，2 乘 2x 再乘 3 正好等于 12x，很像完全平方公式的样子。",
+            "lines": [
+              "解方程：4x² − 12x + 9 = 0",
+              "4x² = (2x)²，9 = 3²",
+              "2×(2x)×3 = 12x"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第二步，套用完全平方公式：a 方减 2ab 加 b 方等于 a 减 b 的差的平方。这里 a 是 2x，b 是 3，所以原方程可以写成 2x 减 3 的平方等于 0。",
+            "lines": [
+              "解方程：4x² − 12x + 9 = 0",
+              "4x² = (2x)²，9 = 3²",
+              "2×(2x)×3 = 12x",
+              "(2x − 3)² = 0"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第三步，一个数的平方等于 0，这个数本身只能是 0。所以 2x 减 3 等于 0，二次方程就变成了一元一次方程。",
+            "lines": [
+              "解方程：4x² − 12x + 9 = 0",
+              "4x² = (2x)²，9 = 3²",
+              "2×(2x)×3 = 12x",
+              "(2x − 3)² = 0",
+              "2x − 3 = 0"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第四步，把负 3 移到等号右边变成正 3，得到 2x 等于 3；两边再同时除以 2，系数化为一，解得 x 等于 2 分之 3。",
+            "lines": [
+              "解方程：4x² − 12x + 9 = 0",
+              "4x² = (2x)²，9 = 3²",
+              "2×(2x)×3 = 12x",
+              "(2x − 3)² = 0",
+              "2x − 3 = 0",
+              "2x = 3，x = 3/2"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "highlight",
+            "speech": "第五步，检验一下。把 x 等于 2 分之 3 代回完全平方式，2 乘 2 分之 3 减 3 等于 0，0 的平方还是 0，等式成立。",
+            "lines": [
+              "解方程：4x² − 12x + 9 = 0",
+              "4x² = (2x)²，9 = 3²",
+              "2×(2x)×3 = 12x",
+              "(2x − 3)² = 0",
+              "2x − 3 = 0",
+              "2x = 3，x = 3/2",
+              "检验：(2×3/2 − 3)² = 0 ✓"
+            ],
+            "highlight": [
+              7
+            ],
+            "figure": null
+          },
+          {
+            "phase": "conclusion",
+            "effect": "highlight",
+            "speech": "所以，原方程有两个相等的实数根，解是 x 等于 2 分之 3。",
+            "lines": [
+              "解方程：4x² − 12x + 9 = 0",
+              "4x² = (2x)²，9 = 3²",
+              "2×(2x)×3 = 12x",
+              "(2x − 3)² = 0",
+              "2x − 3 = 0",
+              "2x = 3，x = 3/2",
+              "检验：(2×3/2 − 3)² = 0 ✓",
+              "解：x = 3/2"
+            ],
+            "highlight": [
+              8
+            ],
+            "figure": null
+          }
+        ]
+      }
+    },
+    {
+      "question": "计算：(-2)^3 + 4 × 3",
+      "ok": true,
+      "seconds": 9.1,
+      "title": "有理数的混合运算",
+      "scene_count": 5,
+      "storyboard": {
+        "question_type": "equation",
+        "title": "有理数的混合运算",
+        "scenes": [
+          {
+            "phase": "intro",
+            "effect": "write",
+            "speech": "我们来看题目：计算负 2 的三次方，加上 4 乘 3。这是有理数的混合运算，我们要按照先乘方、再乘除、最后加减的顺序来做。",
+            "lines": [
+              "计算：(-2)³ + 4×3",
+              "顺序：先乘方，再乘除，后加减"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第一步，先算乘方。负 2 的三次方，表示三个负 2 相乘，因为负数的奇次幂是负数，所以结果等于负 8。",
+            "lines": [
+              "计算：(-2)³ + 4×3",
+              "顺序：先乘方，再乘除，后加减",
+              "(-2)³ = -8"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第二步，再算乘法。4 乘 3 等于 12，把这部分先算出来。",
+            "lines": [
+              "计算：(-2)³ + 4×3",
+              "顺序：先乘方，再乘除，后加减",
+              "(-2)³ = -8",
+              "4×3 = 12"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第三步，把算好的结果代回去做加法，负 8 加 12，等于 4。",
+            "lines": [
+              "计算：(-2)³ + 4×3",
+              "顺序：先乘方，再乘除，后加减",
+              "(-2)³ = -8",
+              "4×3 = 12",
+              "原式 = -8 + 12 = 4"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "conclusion",
+            "effect": "highlight",
+            "speech": "所以，负 2 的三次方加上 4 乘 3 的结果是 4。做题时只要记住先乘方、再乘除、后加减，就不会出错。",
+            "lines": [
+              "计算：(-2)³ + 4×3",
+              "顺序：先乘方，再乘除，后加减",
+              "(-2)³ = -8",
+              "4×3 = 12",
+              "原式 = -8 + 12 = 4"
+            ],
+            "highlight": [
+              5
+            ],
+            "figure": null
+          }
+        ]
+      }
+    },
+    {
+      "question": "计算：36287 × 4529",
+      "ok": true,
+      "seconds": 24.8,
+      "title": "多位数的乘法",
+      "scene_count": 6,
+      "storyboard": {
+        "question_type": "equation",
+        "title": "多位数的乘法",
+        "scenes": [
+          {
+            "phase": "intro",
+            "effect": "write",
+            "speech": "我们来看这道计算题：36287 乘 4529。直接列竖式比较麻烦，我们把 4529 拆成 4500 加 29，分别和 36287 相乘，再把两个积加起来。",
+            "lines": [
+              "计算：36287 × 4529",
+              "把4529拆成4500+29"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第一步，先算 36287 乘 45。可以拆成 36287 乘 40 加 36287 乘 5，前者是 1451480，后者是 181435，合起来是 1632915。",
+            "lines": [
+              "计算：36287 × 4529",
+              "把4529拆成4500+29",
+              "36287×45=1632915"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第二步，4500 是 45 的 100 倍，所以只要在 1632915 后面再添两个 0，得到 36287 乘 4500 等于 163291500。",
+            "lines": [
+              "计算：36287 × 4529",
+              "把4529拆成4500+29",
+              "36287×45=1632915",
+              "36287×4500=163291500"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第三步，算 36287 乘 29。把它看成 36287 乘 30 再减去 36287：36287 乘 30 得 1088610，减去 36287，等于 1052323。",
+            "lines": [
+              "计算：36287 × 4529",
+              "把4529拆成4500+29",
+              "36287×45=1632915",
+              "36287×4500=163291500",
+              "36287×29=1052323"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "最后把两个积相加：163291500 加 1052323，等于 164343823。",
+            "lines": [
+              "计算：36287 × 4529",
+              "把4529拆成4500+29",
+              "36287×45=1632915",
+              "36287×4500=163291500",
+              "36287×29=1052323",
+              "两积相加得164343823"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "conclusion",
+            "effect": "highlight",
+            "speech": "所以，36287 乘 4529 等于 164343823。把大数拆成整千整百的数分别相乘，算起来又快又不容易出错。",
+            "lines": [
+              "计算：36287 × 4529",
+              "把4529拆成4500+29",
+              "36287×45=1632915",
+              "36287×4500=163291500",
+              "36287×29=1052323",
+              "两积相加得164343823",
+              "答：36287×4529=164343823"
+            ],
+            "highlight": [
+              7
+            ],
+            "figure": null
+          }
+        ]
+      }
+    },
+    {
+      "question": "计算：2^10 - 2^8",
+      "ok": true,
+      "seconds": 14.7,
+      "title": "用提公因数简化计算",
+      "scene_count": 6,
+      "storyboard": {
+        "question_type": "equation",
+        "title": "用提公因数简化计算",
+        "scenes": [
+          {
+            "phase": "intro",
+            "effect": "write",
+            "speech": "我们来看题目：计算 2 的 10 次方减 2 的 8 次方。直接算也可以，不过我们发现这两项都有 2 的 8 次方这个因数，可以先提出来。",
+            "lines": [
+              "计算：2¹⁰ − 2⁸",
+              "思路：提出公因数 2⁸"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第一步，提取公因数。把 2 的 8 次方提出来，括号里剩 2 的平方减 1。",
+            "lines": [
+              "计算：2¹⁰ − 2⁸",
+              "思路：提出公因数 2⁸",
+              "2¹⁰ − 2⁸ = 2⁸×(2² − 1)"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第二步，算括号里的部分。2 的平方等于 4，4 减 1 等于 3，括号里就是 3。",
+            "lines": [
+              "计算：2¹⁰ − 2⁸",
+              "思路：提出公因数 2⁸",
+              "2¹⁰ − 2⁸ = 2⁸×(2² − 1)",
+              "2² − 1 = 4 − 1 = 3"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第三步，算 2 的 8 次方。2 的 4 次方是 16，16 乘 16 等于 256，所以 2 的 8 次方是 256。",
+            "lines": [
+              "计算：2¹⁰ − 2⁸",
+              "思路：提出公因数 2⁸",
+              "2¹⁰ − 2⁸ = 2⁸×(2² − 1)",
+              "2² − 1 = 4 − 1 = 3",
+              "2⁸ = 16×16 = 256"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第四步，把两个结果相乘。256 乘 3 等于 768。",
+            "lines": [
+              "计算：2¹⁰ − 2⁸",
+              "思路：提出公因数 2⁸",
+              "2¹⁰ − 2⁸ = 2⁸×(2² − 1)",
+              "2² − 1 = 4 − 1 = 3",
+              "2⁸ = 16×16 = 256",
+              "256×3 = 768"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "conclusion",
+            "effect": "highlight",
+            "speech": "我们直接算一遍来检验：2 的 10 次方是 1024，1024 减 256 正好等于 768。所以答案是 768。",
+            "lines": [
+              "计算：2¹⁰ − 2⁸",
+              "思路：提出公因数 2⁸",
+              "2¹⁰ − 2⁸ = 2⁸×(2² − 1)",
+              "2² − 1 = 4 − 1 = 3",
+              "2⁸ = 16×16 = 256",
+              "256×3 = 768",
+              "检验：1024 − 256 = 768 ✓",
+              "答案：768"
+            ],
+            "highlight": [
+              8
+            ],
+            "figure": null
+          }
+        ]
+      }
+    },
+    {
+      "question": "化简：(x + 2)^2 - (x - 1)^2",
+      "ok": true,
+      "seconds": 16.1,
+      "title": "整式化简",
+      "scene_count": 5,
+      "storyboard": {
+        "question_type": "equation",
+        "title": "整式化简",
+        "scenes": [
+          {
+            "phase": "intro",
+            "effect": "write",
+            "speech": "我们来看这道化简题：计算 x 加 2 的平方，减去 x 减 1 的平方。这里要把两个完全平方分别展开，再把同类项合并起来。",
+            "lines": [
+              "化简：(x+2)²-(x-1)²",
+              "思路：先展开，再合并同类项"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第一步，用完全平方公式展开第一项。x 加 2 的平方等于 x 的平方加 4x 再加 4。",
+            "lines": [
+              "化简：(x+2)²-(x-1)²",
+              "思路：先展开，再合并同类项",
+              "展开第一项：(x+2)²=x²+4x+4"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第二步，展开第二项。x 减 1 的平方等于 x 的平方减 2x 再加 1。",
+            "lines": [
+              "化简：(x+2)²-(x-1)²",
+              "思路：先展开，再合并同类项",
+              "展开第一项：(x+2)²=x²+4x+4",
+              "展开第二项：(x-1)²=x²-2x+1"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第三步，把两个展开式相减。注意减号后面的每一项都要变号，得到 x 平方加 4x 加 4，减 x 平方，加 2x，减 1。",
+            "lines": [
+              "化简：(x+2)²-(x-1)²",
+              "思路：先展开，再合并同类项",
+              "展开第一项：(x+2)²=x²+4x+4",
+              "展开第二项：(x-1)²=x²-2x+1",
+              "相减：x²+4x+4-x²+2x-1"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "conclusion",
+            "effect": "highlight",
+            "speech": "最后合并同类项：x 平方和负 x 平方抵消，4x 加 2x 等于 6x，4 减 1 等于 3。所以化简结果是 6x 加 3。",
+            "lines": [
+              "化简：(x+2)²-(x-1)²",
+              "思路：先展开，再合并同类项",
+              "展开第一项：(x+2)²=x²+4x+4",
+              "展开第二项：(x-1)²=x²-2x+1",
+              "相减：x²+4x+4-x²+2x-1",
+              "合并同类项：6x+3",
+              "结果：(x+2)²-(x-1)²=6x+3"
+            ],
+            "highlight": [
+              7
+            ],
+            "figure": null
+          }
+        ]
+      }
+    },
+    {
+      "question": "因式分解：x^2 - 9",
+      "ok": true,
+      "seconds": 19.5,
+      "title": "平方差公式因式分解",
+      "scene_count": 6,
+      "storyboard": {
+        "question_type": "equation",
+        "title": "平方差公式因式分解",
+        "scenes": [
+          {
+            "phase": "intro",
+            "effect": "write",
+            "speech": "我们来看题目：因式分解 x 的平方减 9。观察这个式子，两项都可以写成平方的形式，可以想到平方差公式。",
+            "lines": [
+              "因式分解：x² - 9",
+              "观察：两项都是平方"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第一步，把 9 写成 3 的平方，原式就变成 x 的平方减 3 的平方。",
+            "lines": [
+              "因式分解：x² - 9",
+              "x² - 9 = x² - 3²"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第二步，回忆平方差公式：a 的平方减 b 的平方，等于 a 加 b 乘 a 减 b。这里 a 等于 x，b 等于 3。",
+            "lines": [
+              "因式分解：x² - 9",
+              "x² - 9 = x² - 3²",
+              "平方差公式：a² - b² = (a+b)(a-b)",
+              "这里 a = x，b = 3"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第三步，把 a 等于 x、b 等于 3 代入公式，得到 x 加 3 乘 x 减 3。",
+            "lines": [
+              "因式分解：x² - 9",
+              "x² - 9 = x² - 3²",
+              "平方差公式：a² - b² = (a+b)(a-b)",
+              "这里 a = x，b = 3",
+              "所以 x² - 9 = (x+3)(x-3)"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "我们检验一下：x 加 3 乘 x 减 3 展开后，中间两项抵消，结果正好是 x 的平方减 9。",
+            "lines": [
+              "因式分解：x² - 9",
+              "x² - 9 = x² - 3²",
+              "平方差公式：a² - b² = (a+b)(a-b)",
+              "这里 a = x，b = 3",
+              "所以 x² - 9 = (x+3)(x-3)",
+              "检验：(x+3)(x-3)=x²-9 ✓"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "conclusion",
+            "effect": "highlight",
+            "speech": "所以，因式分解的结果是 x 加 3 乘 x 减 3，也就是括号 x 加 3 乘括号 x 减 3。",
+            "lines": [
+              "因式分解：x² - 9",
+              "x² - 9 = x² - 3²",
+              "平方差公式：a² - b² = (a+b)(a-b)",
+              "这里 a = x，b = 3",
+              "所以 x² - 9 = (x+3)(x-3)",
+              "检验：(x+3)(x-3)=x²-9 ✓",
+              "答案：(x+3)(x-3)"
+            ],
+            "highlight": [
+              7
+            ],
+            "figure": null
+          }
+        ]
+      }
+    },
+    {
+      "question": "因式分解：x^2 + 5x + 6",
+      "ok": true,
+      "seconds": 20.5,
+      "title": "因式分解",
+      "scene_count": 5,
+      "storyboard": {
+        "question_type": "equation",
+        "title": "因式分解",
+        "scenes": [
+          {
+            "phase": "intro",
+            "effect": "write",
+            "speech": "我们来看这道题：把 x 的平方加 5x 加 6 因式分解。也就是把它写成两个一次因式相乘的形式。",
+            "lines": [
+              "因式分解：x² + 5x + 6",
+              "目标：写成两个一次因式相乘"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第一步，找两个数，让它们的乘积等于常数项 6，和等于一次项系数 5。试一试 2 和 3：2 乘 3 等于 6，2 加 3 等于 5，正好符合。",
+            "lines": [
+              "因式分解：x² + 5x + 6",
+              "目标：写成两个一次因式相乘",
+              "找两个数：积=6，和=5",
+              "2×3=6，2+3=5 ✓"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第二步，这两个数就是两个因式里的常数项，原式就可以写成 x 加 2 乘 x 加 3。",
+            "lines": [
+              "因式分解：x² + 5x + 6",
+              "目标：写成两个一次因式相乘",
+              "找两个数：积=6，和=5",
+              "2×3=6，2+3=5 ✓",
+              "x²+5x+6=(x+2)(x+3)"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "highlight",
+            "speech": "我们来检验：把两个括号相乘，x 乘 x 得 x 的平方，3x 加 2x 得 5x，2 乘 3 得 6，结果正好是原式，说明分解正确。",
+            "lines": [
+              "因式分解：x² + 5x + 6",
+              "目标：写成两个一次因式相乘",
+              "找两个数：积=6，和=5",
+              "2×3=6，2+3=5 ✓",
+              "x²+5x+6=(x+2)(x+3)",
+              "检验：(x+2)(x+3)=x²+5x+6 ✓"
+            ],
+            "highlight": [
+              6
+            ],
+            "figure": null
+          },
+          {
+            "phase": "conclusion",
+            "effect": "write",
+            "speech": "所以，x 的平方加 5x 加 6 因式分解的结果是 x 加 2 乘 x 加 3。",
+            "lines": [
+              "因式分解：x² + 5x + 6",
+              "目标：写成两个一次因式相乘",
+              "找两个数：积=6，和=5",
+              "2×3=6，2+3=5 ✓",
+              "x²+5x+6=(x+2)(x+3)",
+              "检验：(x+2)(x+3)=x²+5x+6 ✓",
+              "答案：x²+5x+6=(x+2)(x+3)"
+            ],
+            "highlight": [
+              7
+            ],
+            "figure": null
+          }
+        ]
+      }
+    },
+    {
+      "question": "解不等式：2x - 5 > 3",
+      "ok": true,
+      "seconds": 22.5,
+      "title": "一元一次不等式",
+      "scene_count": 5,
+      "storyboard": {
+        "question_type": "equation",
+        "title": "一元一次不等式",
+        "scenes": [
+          {
+            "phase": "intro",
+            "effect": "write",
+            "speech": "我们来看题目：解不等式 2x 减 5 大于 3。目标是求出 x 的取值范围，让这个不等式成立。",
+            "lines": [
+              "解不等式：2x - 5 > 3",
+              "目标：求 x 的取值范围"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第一步，不等号两边同时加 5，把常数项负 5 移到右边去。右边 3 加 5 等于 8，不等号方向不变，得到 2x 大于 8。",
+            "lines": [
+              "解不等式：2x - 5 > 3",
+              "两边加 5：2x > 8"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第二步，两边同时除以 2，把 x 的系数化为一。因为除以的是正数 2，不等号方向不变，得到 x 大于 4。",
+            "lines": [
+              "解不等式：2x - 5 > 3",
+              "两边加 5：2x > 8",
+              "两边除以 2：x > 4"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "highlight",
+            "speech": "我们来检验一下。在 x 大于 4 的范围内取 x 等于 5，代回原式，2 乘 5 减 5 等于 5，5 大于 3 成立，说明解的方向对了。",
+            "lines": [
+              "解不等式：2x - 5 > 3",
+              "两边加 5：2x > 8",
+              "两边除以 2：x > 4",
+              "检验：x=5 时 2×5 - 5 = 5 > 3 ✓"
+            ],
+            "highlight": [
+              4
+            ],
+            "figure": null
+          },
+          {
+            "phase": "conclusion",
+            "effect": "write",
+            "speech": "所以，这个不等式的解集是 x 大于 4。",
+            "lines": [
+              "解不等式：2x - 5 > 3",
+              "两边加 5：2x > 8",
+              "两边除以 2：x > 4",
+              "检验：x=5 时 2×5 - 5 = 5 > 3 ✓",
+              "解：x > 4"
+            ],
+            "highlight": [
+              5
+            ],
+            "figure": null
+          }
+        ]
+      }
+    },
+    {
+      "question": "已知 3a + 2b = 12 且 a = 2，求 b 的值",
+      "ok": true,
+      "seconds": 27.2,
+      "title": "代入求 b 的值",
+      "scene_count": 7,
+      "storyboard": {
+        "question_type": "equation",
+        "title": "代入求 b 的值",
+        "scenes": [
+          {
+            "phase": "intro",
+            "effect": "write",
+            "speech": "我们来看题目：已知 3a 加 2b 等于 12，并且 a 等于 2，要求 b 的值。思路是把 a 的值代入等式，再解出 b。",
+            "lines": [
+              "已知：3a + 2b = 12",
+              "a = 2，求 b 的值"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第一步，把 a 等于 2 代入原式，式子中的 a 换成 2，得到 3 乘 2 加 2b 等于 12。",
+            "lines": [
+              "已知：3a + 2b = 12",
+              "a = 2，求 b 的值",
+              "把 a = 2 代入：3×2 + 2b = 12"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第二步，先算乘法，3 乘 2 等于 6，所以等式变成 6 加 2b 等于 12。",
+            "lines": [
+              "已知：3a + 2b = 12",
+              "a = 2，求 b 的值",
+              "把 a = 2 代入：3×2 + 2b = 12",
+              "6 + 2b = 12"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第三步，两边同时减去 6，把常数项移到右边，得到 2b 等于 12 减 6，也就是 6。",
+            "lines": [
+              "已知：3a + 2b = 12",
+              "a = 2，求 b 的值",
+              "把 a = 2 代入：3×2 + 2b = 12",
+              "6 + 2b = 12",
+              "移项：2b = 12 - 6 = 6"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第四步，两边同时除以 2，系数化为一，解得 b 等于 3。",
+            "lines": [
+              "已知：3a + 2b = 12",
+              "a = 2，求 b 的值",
+              "把 a = 2 代入：3×2 + 2b = 12",
+              "6 + 2b = 12",
+              "移项：2b = 12 - 6 = 6",
+              "两边除以 2：b = 3"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "highlight",
+            "speech": "我们来检验。把 a 等于 2、b 等于 3 代回原式，3 乘 2 加 2 乘 3 等于 12，和右边相等，说明解对了。",
+            "lines": [
+              "已知：3a + 2b = 12",
+              "a = 2，求 b 的值",
+              "把 a = 2 代入：3×2 + 2b = 12",
+              "6 + 2b = 12",
+              "移项：2b = 12 - 6 = 6",
+              "两边除以 2：b = 3",
+              "检验：3×2 + 2×3 = 12 ✓"
+            ],
+            "highlight": [
+              7
+            ],
+            "figure": null
+          },
+          {
+            "phase": "conclusion",
+            "effect": "write",
+            "speech": "所以，满足条件的 b 的值是 3。",
+            "lines": [
+              "已知：3a + 2b = 12",
+              "a = 2，求 b 的值",
+              "把 a = 2 代入：3×2 + 2b = 12",
+              "6 + 2b = 12",
+              "移项：2b = 12 - 6 = 6",
+              "两边除以 2：b = 3",
+              "检验：3×2 + 2×3 = 12 ✓",
+              "所以：b = 3"
+            ],
+            "highlight": [
+              8
+            ],
+            "figure": null
+          }
+        ]
+      }
+    },
+    {
+      "question": "解方程：x/3 + x/4 = 7",
+      "ok": true,
+      "seconds": 30.8,
+      "title": "解分数方程",
+      "scene_count": 6,
+      "storyboard": {
+        "question_type": "equation",
+        "title": "解分数方程",
+        "scenes": [
+          {
+            "phase": "intro",
+            "effect": "write",
+            "speech": "我们先看题目：解方程 3 分之 x 加 4 分之 x 等于 7。两个分母分别是 3 和 4，目标是求出 x，让等式成立。",
+            "lines": [
+              "解方程：x/3 + x/4 = 7",
+              "目标：求 x"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第一步，去分母。3 和 4 的最小公倍数是 12，方程两边同时乘 12，左边每一项约分，得到 4x 加 3x 等于 84。",
+            "lines": [
+              "解方程：x/3 + x/4 = 7",
+              "目标：求 x",
+              "两边乘 12：4x + 3x = 84"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第二步，合并同类项。左边 4x 加 3x 等于 7x，右边照抄，方程就变成 7x 等于 84。",
+            "lines": [
+              "解方程：x/3 + x/4 = 7",
+              "目标：求 x",
+              "两边乘 12：4x + 3x = 84",
+              "合并同类项：7x = 84"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第三步，方程两边同时除以 7，系数化为一，84 除以 7 等于 12，所以 x 等于 12。",
+            "lines": [
+              "解方程：x/3 + x/4 = 7",
+              "目标：求 x",
+              "两边乘 12：4x + 3x = 84",
+              "合并同类项：7x = 84",
+              "两边除以 7：x = 12"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "highlight",
+            "speech": "我们来检验。把 x 等于 12 代回原方程，12 除以 3 得 4，12 除以 4 得 3，4 加 3 等于 7，正好等于右边，说明解对了。",
+            "lines": [
+              "解方程：x/3 + x/4 = 7",
+              "目标：求 x",
+              "两边乘 12：4x + 3x = 84",
+              "合并同类项：7x = 84",
+              "两边除以 7：x = 12",
+              "检验：12/3 = 4，12/4 = 3",
+              "左边 = 4 + 3 = 7 = 右边 ✓"
+            ],
+            "highlight": [
+              6,
+              7
+            ],
+            "figure": null
+          },
+          {
+            "phase": "conclusion",
+            "effect": "write",
+            "speech": "所以，这个方程的解是 x 等于 12。去分母的关键，就是两边同乘各分母的最小公倍数。",
+            "lines": [
+              "解方程：x/3 + x/4 = 7",
+              "目标：求 x",
+              "两边乘 12：4x + 3x = 84",
+              "合并同类项：7x = 84",
+              "两边除以 7：x = 12",
+              "检验：12/3 = 4，12/4 = 3",
+              "左边 = 4 + 3 = 7 = 右边 ✓",
+              "解：x = 12"
+            ],
+            "highlight": [
+              8
+            ],
+            "figure": null
+          }
+        ]
+      }
+    },
+    {
+      "question": "解方程：(x + 1)/2 - (2x - 3)/3 = 1",
+      "ok": true,
+      "seconds": 45.0,
+      "title": "解一元一次方程",
+      "scene_count": 7,
+      "storyboard": {
+        "question_type": "equation",
+        "title": "解一元一次方程",
+        "scenes": [
+          {
+            "phase": "intro",
+            "effect": "write",
+            "speech": "我们先看题目：解方程，括号 x 加 1 括号除以 2，减去括号 2x 减 3 括号除以 3，等于 1。目标是求出 x，让等式成立。",
+            "lines": [
+              "解：(x+1)/2-(2x-3)/3=1"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第一步，去分母。分母 2 和 3 的最小公倍数是 6，两边同时乘 6。得到 3 乘以括号 x 加 1，减去 2 乘以括号 2x 减 3，等于 6。",
+            "lines": [
+              "解：(x+1)/2-(2x-3)/3=1",
+              "两边乘6：3(x+1)-2(2x-3)=6"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第二步，去括号。注意第二个括号前是负号，减 2 乘 2x 得负 4x，减 2 乘负 3 得正 6。于是得到 3x 加 3 减 4x 加 6 等于 6。",
+            "lines": [
+              "解：(x+1)/2-(2x-3)/3=1",
+              "两边乘6：3(x+1)-2(2x-3)=6",
+              "去括号：3x+3-4x+6=6"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第三步，合并同类项。3x 减 4x 得负 x，3 加 6 得 9，所以方程变成负 x 加 9 等于 6。",
+            "lines": [
+              "解：(x+1)/2-(2x-3)/3=1",
+              "两边乘6：3(x+1)-2(2x-3)=6",
+              "去括号：3x+3-4x+6=6",
+              "合并同类项：-x+9=6"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第四步，移项。把 9 移到等号右边变成负 9，得到负 x 等于 6 减 9，也就是负 3。",
+            "lines": [
+              "解：(x+1)/2-(2x-3)/3=1",
+              "两边乘6：3(x+1)-2(2x-3)=6",
+              "去括号：3x+3-4x+6=6",
+              "合并同类项：-x+9=6",
+              "移项：-x=6-9=-3"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第五步，系数化为一。由负 x 等于负 3，两边同时除以负 1，得到 x 等于 3。",
+            "lines": [
+              "解：(x+1)/2-(2x-3)/3=1",
+              "两边乘6：3(x+1)-2(2x-3)=6",
+              "去括号：3x+3-4x+6=6",
+              "合并同类项：-x+9=6",
+              "移项：-x=6-9=-3",
+              "两边除以-1：x=3"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "conclusion",
+            "effect": "write",
+            "speech": "最后检验。把 x 等于 3 代入原方程，左边是 4 除以 2 减 3 除以 3，等于 2 减 1 等于 1，和右边相等。所以，方程的解是 x 等于 3。",
+            "lines": [
+              "解：(x+1)/2-(2x-3)/3=1",
+              "两边乘6：3(x+1)-2(2x-3)=6",
+              "去括号：3x+3-4x+6=6",
+              "合并同类项：-x+9=6",
+              "移项：-x=6-9=-3",
+              "两边除以-1：x=3",
+              "检验：4/2-3/3=2-1=1 ✓",
+              "方程的解：x=3"
+            ],
+            "highlight": [
+              7,
+              8
+            ],
+            "figure": null
+          }
+        ]
+      }
+    },
+    {
+      "question": "已知 f(x) = 2x^2 - 3x + 1，求 f(3) 的值",
+      "ok": true,
+      "seconds": 33.4,
+      "title": "求函数值 f(3)",
+      "scene_count": 5,
+      "storyboard": {
+        "question_type": "function",
+        "title": "求函数值 f(3)",
+        "scenes": [
+          {
+            "phase": "intro",
+            "effect": "write",
+            "speech": "题目给出函数 f(x) 等于 2x 的平方 减 3x 加 1，要求 f(3) 的值。也就是把式子里的 x 换成 3，算出对应的函数值。",
+            "lines": [
+              "已知 f(x) = 2x² - 3x + 1",
+              "求 f(3)"
+            ],
+            "highlight": [],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=2x²-3x+1",
+              "points": []
+            }
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第一步，把 x 等于 3 代入解析式，得到 f(3) 等于 2 乘 3 的平方 减 3 乘 3 加 1。",
+            "lines": [
+              "已知 f(x) = 2x² - 3x + 1",
+              "求 f(3)",
+              "f(3) = 2×3² - 3×3 + 1"
+            ],
+            "highlight": [],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=2x²-3x+1",
+              "points": []
+            }
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第二步，先算乘方和乘法：3 的平方等于 9，2 乘 9 等于 18，3 乘 3 等于 9。",
+            "lines": [
+              "已知 f(x) = 2x² - 3x + 1",
+              "求 f(3)",
+              "f(3) = 2×3² - 3×3 + 1",
+              "3² = 9，2×9 = 18，3×3 = 9"
+            ],
+            "highlight": [],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=2x²-3x+1",
+              "points": []
+            }
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第三步，把算好的结果代回去，得到 18 减 9 加 1。先算 18 减 9 等于 9，再加 1 等于 10。",
+            "lines": [
+              "已知 f(x) = 2x² - 3x + 1",
+              "求 f(3)",
+              "f(3) = 2×3² - 3×3 + 1",
+              "3² = 9，2×9 = 18，3×3 = 9",
+              "f(3) = 18 - 9 + 1",
+              "= 9 + 1 = 10"
+            ],
+            "highlight": [],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=2x²-3x+1",
+              "points": []
+            }
+          },
+          {
+            "phase": "conclusion",
+            "effect": "highlight",
+            "speech": "所以 f(3) 等于 10。在图像上，就是点 3 逗号 10 落在函数图像上。",
+            "lines": [
+              "已知 f(x) = 2x² - 3x + 1",
+              "求 f(3)",
+              "f(3) = 2×3² - 3×3 + 1",
+              "3² = 9，2×9 = 18，3×3 = 9",
+              "f(3) = 18 - 9 + 1",
+              "= 9 + 1 = 10",
+              "∴ f(3) = 10"
+            ],
+            "highlight": [
+              7
+            ],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=2x²-3x+1",
+              "points": [
+                {
+                  "x": 3,
+                  "y": 10,
+                  "label": "(3,10)"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "question": "求直线 y = 2x - 6 与 x 轴的交点坐标",
+      "ok": true,
+      "seconds": 37.2,
+      "title": "直线与x轴的交点",
+      "scene_count": 7,
+      "storyboard": {
+        "question_type": "function",
+        "title": "直线与x轴的交点",
+        "scenes": [
+          {
+            "phase": "intro",
+            "effect": "write",
+            "speech": "先看题目：求直线 y 等于 2x 减 6 与 x 轴的交点坐标。x 轴上的点有个共同特点，纵坐标都是 0，所以只要令 y 等于 0，再求出对应的 x 就可以了。",
+            "lines": [
+              "求直线 y=2x-6 与 x 轴的交点",
+              "x 轴上点：纵坐标 y=0"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "我们先把这条直线画出来。它经过 y 轴上的点 0，负 6，斜率是 2，图像既经过 y 轴上的点 0，负 6，又从左下方延伸到右上方。",
+            "lines": [
+              "求直线 y=2x-6 与 x 轴的交点",
+              "x 轴上点：纵坐标 y=0",
+              "画出直线 y=2x-6"
+            ],
+            "highlight": [],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=2x-6",
+              "points": [
+                {
+                  "x": 0,
+                  "y": -6,
+                  "label": "与y轴交点"
+                }
+              ]
+            }
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "交点在直线上，所以它的坐标要满足解析式；交点又在 x 轴上，所以纵坐标是 0。把 y 等于 0 代入，得到 0 等于 2x 减 6。",
+            "lines": [
+              "求直线 y=2x-6 与 x 轴的交点",
+              "x 轴上点：纵坐标 y=0",
+              "画出直线 y=2x-6",
+              "令 y=0：0=2x-6"
+            ],
+            "highlight": [],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=2x-6",
+              "points": [
+                {
+                  "x": 0,
+                  "y": -6,
+                  "label": "与y轴交点"
+                }
+              ]
+            }
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "下一步移项，把减 6 移到等号左边变成加 6，于是 2x 等于 6。",
+            "lines": [
+              "求直线 y=2x-6 与 x 轴的交点",
+              "x 轴上点：纵坐标 y=0",
+              "画出直线 y=2x-6",
+              "令 y=0：0=2x-6",
+              "移项：2x=6"
+            ],
+            "highlight": [],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=2x-6",
+              "points": [
+                {
+                  "x": 0,
+                  "y": -6,
+                  "label": "与y轴交点"
+                }
+              ]
+            }
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "两边同时除以 2，把系数化为一，解得 x 等于 3。这说明交点的横坐标是 3，纵坐标是 0。",
+            "lines": [
+              "求直线 y=2x-6 与 x 轴的交点",
+              "x 轴上点：纵坐标 y=0",
+              "画出直线 y=2x-6",
+              "令 y=0：0=2x-6",
+              "移项：2x=6",
+              "两边除以 2：x=3"
+            ],
+            "highlight": [],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=2x-6",
+              "points": [
+                {
+                  "x": 0,
+                  "y": -6,
+                  "label": "与y轴交点"
+                }
+              ]
+            }
+          },
+          {
+            "phase": "step",
+            "effect": "highlight",
+            "speech": "在图上把点 3 逗号 0 标出来，它正好落在 x 轴上。再检验一下：把 x 等于 3 代回，2 乘 3 减 6 等于 0，等于纵坐标，说明求对了。",
+            "lines": [
+              "求直线 y=2x-6 与 x 轴的交点",
+              "x 轴上点：纵坐标 y=0",
+              "画出直线 y=2x-6",
+              "令 y=0：0=2x-6",
+              "移项：2x=6",
+              "两边除以 2：x=3",
+              "检验：2×3-6=0 ✓"
+            ],
+            "highlight": [
+              6,
+              7
+            ],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=2x-6",
+              "points": [
+                {
+                  "x": 0,
+                  "y": -6,
+                  "label": "与y轴交点"
+                },
+                {
+                  "x": 3,
+                  "y": 0,
+                  "label": "交点(3,0)"
+                }
+              ]
+            }
+          },
+          {
+            "phase": "conclusion",
+            "effect": "write",
+            "speech": "所以，直线 y 等于 2x 减 6 与 x 轴的交点坐标是 3 逗号 0。",
+            "lines": [
+              "求直线 y=2x-6 与 x 轴的交点",
+              "x 轴上点：纵坐标 y=0",
+              "画出直线 y=2x-6",
+              "令 y=0：0=2x-6",
+              "移项：2x=6",
+              "两边除以 2：x=3",
+              "检验：2×3-6=0 ✓",
+              "答：交点坐标为 (3,0)"
+            ],
+            "highlight": [
+              8
+            ],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=2x-6",
+              "points": [
+                {
+                  "x": 0,
+                  "y": -6,
+                  "label": "与y轴交点"
+                },
+                {
+                  "x": 3,
+                  "y": 0,
+                  "label": "交点(3,0)"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "question": "求抛物线 y = x^2 - 4x + 3 的顶点坐标",
+      "ok": true,
+      "seconds": 44.1,
+      "title": "抛物线的顶点坐标",
+      "scene_count": 6,
+      "storyboard": {
+        "question_type": "function",
+        "title": "抛物线的顶点坐标",
+        "scenes": [
+          {
+            "phase": "intro",
+            "effect": "write",
+            "speech": "我们来看这道题：求抛物线 y 等于 x 的平方减 4x 加 3 的顶点坐标。先看清系数：a 等于 1，b 等于 -4，c 等于 3。",
+            "lines": [
+              "求 y = x² - 4x + 3 的顶点",
+              "a = 1，b = -4，c = 3"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "先画出这条抛物线。因为 a 等于 1，是正数，所以图像开口向上，它的最低点正是我们要找的顶点。",
+            "lines": [
+              "求 y = x² - 4x + 3 的顶点",
+              "a = 1，b = -4，c = 3",
+              "开口向上，最低点是顶点"
+            ],
+            "highlight": [],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=x²-4x+3",
+              "points": []
+            }
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第一步，求顶点的横坐标。用公式 x 等于 2a 分之负 b，把 a 等于 1、b 等于 -4 代入：分母是 2 乘 1 等于 2，分子是负的负 4 等于 4，所以 x 等于 2。",
+            "lines": [
+              "求 y = x² - 4x + 3 的顶点",
+              "a = 1，b = -4，c = 3",
+              "开口向上，最低点是顶点",
+              "顶点横坐标：x = -b/(2a)",
+              "x = -(-4)/(2×1) = 2"
+            ],
+            "highlight": [],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=x²-4x+3",
+              "points": []
+            }
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第二步，把 x 等于 2 代回原式求纵坐标。y 等于 2 的平方减 4 乘 2 加 3，也就是 4 减 8 加 3，结果等于 -1。",
+            "lines": [
+              "求 y = x² - 4x + 3 的顶点",
+              "a = 1，b = -4，c = 3",
+              "开口向上，最低点是顶点",
+              "顶点横坐标：x = -b/(2a)",
+              "x = -(-4)/(2×1) = 2",
+              "y = 2² - 4×2 + 3 = -1"
+            ],
+            "highlight": [],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=x²-4x+3",
+              "points": [
+                {
+                  "x": 2,
+                  "y": -1,
+                  "label": "顶点"
+                }
+              ]
+            }
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "再用配方法检验一遍。原式可以写成 x 减 2 的平方再减 1，从配方结果也能直接看出，顶点就是 2 和 -1。",
+            "lines": [
+              "求 y = x² - 4x + 3 的顶点",
+              "a = 1，b = -4，c = 3",
+              "开口向上，最低点是顶点",
+              "顶点横坐标：x = -b/(2a)",
+              "x = -(-4)/(2×1) = 2",
+              "y = 2² - 4×2 + 3 = -1",
+              "配方：y = (x - 2)² - 1"
+            ],
+            "highlight": [],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=x²-4x+3",
+              "points": [
+                {
+                  "x": 2,
+                  "y": -1,
+                  "label": "顶点"
+                }
+              ]
+            }
+          },
+          {
+            "phase": "conclusion",
+            "effect": "highlight",
+            "speech": "所以，这条抛物线的顶点坐标是 2 逗号 -1。因为开口向上，这个顶点也就是图像的最低点，函数的最小值是 -1。",
+            "lines": [
+              "求 y = x² - 4x + 3 的顶点",
+              "a = 1，b = -4，c = 3",
+              "开口向上，最低点是顶点",
+              "顶点横坐标：x = -b/(2a)",
+              "x = -(-4)/(2×1) = 2",
+              "y = 2² - 4×2 + 3 = -1",
+              "配方：y = (x - 2)² - 1",
+              "顶点坐标：(2, -1)"
+            ],
+            "highlight": [
+              8
+            ],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=x²-4x+3",
+              "points": [
+                {
+                  "x": 2,
+                  "y": -1,
+                  "label": "顶点"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "question": "直线 y = kx + 4 经过点 (2, 10)，求 k 的值",
+      "ok": true,
+      "seconds": 40.8,
+      "title": "求一次函数中的k",
+      "scene_count": 6,
+      "storyboard": {
+        "question_type": "function",
+        "title": "求一次函数中的k",
+        "scenes": [
+          {
+            "phase": "intro",
+            "effect": "write",
+            "speech": "我们先看题目：直线 y 等于 kx 加 4 经过点（2，10），要求 k 的值。点在直线上，说明点的坐标满足直线的解析式。",
+            "lines": [
+              "已知：直线 y=kx+4 经过点 (2,10)",
+              "目标：求 k 的值"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第一步，把点（2，10）的坐标代入解析式。x 等于 2，y 等于 10，得到 10 等于 2k 加 4。",
+            "lines": [
+              "已知：直线 y=kx+4 经过点 (2,10)",
+              "目标：求 k 的值",
+              "代入：10 = 2k + 4"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第二步，移项，把常数项 4 移到左边，得到 10 减 4 等于 2k，也就是 2k 等于 6。",
+            "lines": [
+              "已知：直线 y=kx+4 经过点 (2,10)",
+              "目标：求 k 的值",
+              "代入：10 = 2k + 4",
+              "移项：2k = 6"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第三步，两边同时除以 2，系数化为一，解得 k 等于 3。",
+            "lines": [
+              "已知：直线 y=kx+4 经过点 (2,10)",
+              "目标：求 k 的值",
+              "代入：10 = 2k + 4",
+              "移项：2k = 6",
+              "系数化为 1：k = 3"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "我们来检验。当 k 等于 3 时，解析式是 y 等于 3x 加 4，把 x 等于 2 代入，得到 y 等于 10，正好经过点（2，10）。",
+            "lines": [
+              "已知：直线 y=kx+4 经过点 (2,10)",
+              "目标：求 k 的值",
+              "代入：10 = 2k + 4",
+              "移项：2k = 6",
+              "系数化为 1：k = 3",
+              "检验：x=2 时 y=3×2+4=10 ✓"
+            ],
+            "highlight": [
+              6
+            ],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=3x+4",
+              "points": [
+                {
+                  "x": 2,
+                  "y": 10,
+                  "label": "点(2,10)"
+                }
+              ]
+            }
+          },
+          {
+            "phase": "conclusion",
+            "effect": "write",
+            "speech": "所以，直线 y 等于 kx 加 4 经过点（2，10）时，k 的值是 3。",
+            "lines": [
+              "已知：直线 y=kx+4 经过点 (2,10)",
+              "目标：求 k 的值",
+              "代入：10 = 2k + 4",
+              "移项：2k = 6",
+              "系数化为 1：k = 3",
+              "检验：x=2 时 y=3×2+4=10 ✓",
+              "答案：k = 3"
+            ],
+            "highlight": [
+              7
+            ],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=3x+4",
+              "points": [
+                {
+                  "x": 2,
+                  "y": 10,
+                  "label": "点(2,10)"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "question": "二次函数 y = x^2 + bx + c 经过点 (1, 0) 与 (3, 0)，求 b 与 c 的值",
+      "ok": true,
+      "seconds": 49.8,
+      "title": "待定系数法求解析式",
+      "scene_count": 6,
+      "storyboard": {
+        "question_type": "function",
+        "title": "待定系数法求解析式",
+        "scenes": [
+          {
+            "phase": "intro",
+            "effect": "write",
+            "speech": "我们来看这道题：二次函数 y 等于 x 的平方加 bx 加 c，它的图像经过点 (1, 0) 和 (3, 0)，要求出 b 和 c 的值。思路是把这两个点分别代入解析式，列出两个方程。",
+            "lines": [
+              "二次函数 y = x² + bx + c",
+              "图像经过点 (1, 0) 与 (3, 0)",
+              "求 b 与 c 的值"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第一步，把点 (1, 0) 代入解析式。x 取 1 时 y 等于 0，左边算出来是 1 加 b 加 c，所以 1 加 b 加 c 等于 0。",
+            "lines": [
+              "二次函数 y = x² + bx + c",
+              "图像经过点 (1, 0) 与 (3, 0)",
+              "求 b 与 c 的值",
+              "代入 (1,0)：1 + b + c = 0"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第二步，再把点 (3, 0) 代入。x 取 3 时 y 等于 0，3 的平方是 9，于是又得到 9 加 3b 加 c 等于 0。现在手上有两个关于 b 和 c 的方程。",
+            "lines": [
+              "二次函数 y = x² + bx + c",
+              "图像经过点 (1, 0) 与 (3, 0)",
+              "求 b 与 c 的值",
+              "代入 (1,0)：1 + b + c = 0",
+              "代入 (3,0)：9 + 3b + c = 0"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第三步，两个式子里都有 c，把第一个式子从第二个式子里减掉，c 就被消去了。左边剩 8 加 2b，右边是 0，所以 8 加 2b 等于 0，解得 b 等于 -4。",
+            "lines": [
+              "二次函数 y = x² + bx + c",
+              "图像经过点 (1, 0) 与 (3, 0)",
+              "求 b 与 c 的值",
+              "代入 (1,0)：1 + b + c = 0",
+              "代入 (3,0)：9 + 3b + c = 0",
+              "两式相减：8 + 2b = 0，b = -4"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第四步，把 b 等于 -4 代回第一个式子，得到 1 减 4 加 c 等于 0，也就是负 3 加 c 等于 0，所以 c 等于 3。这样解析式就完整了，是 y 等于 x 的平方减 4x 加 3。",
+            "lines": [
+              "二次函数 y = x² + bx + c",
+              "图像经过点 (1, 0) 与 (3, 0)",
+              "求 b 与 c 的值",
+              "代入 (1,0)：1 + b + c = 0",
+              "代入 (3,0)：9 + 3b + c = 0",
+              "两式相减：8 + 2b = 0，b = -4",
+              "代入第一式：1 - 4 + c = 0，c = 3"
+            ],
+            "highlight": [],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=x²-4x+3",
+              "points": [
+                {
+                  "x": 1,
+                  "y": 0,
+                  "label": "(1,0)"
+                },
+                {
+                  "x": 3,
+                  "y": 0,
+                  "label": "(3,0)"
+                },
+                {
+                  "x": 2,
+                  "y": -1,
+                  "label": "顶点"
+                }
+              ]
+            }
+          },
+          {
+            "phase": "conclusion",
+            "effect": "highlight",
+            "speech": "最后检验一下：把 x 等于 1 代进去，1 减 4 加 3 等于 0；把 x 等于 3 代进去，9 减 12 加 3 也等于 0，两个点都满足。所以 b 等于 -4，c 等于 3。",
+            "lines": [
+              "二次函数 y = x² + bx + c",
+              "图像经过点 (1, 0) 与 (3, 0)",
+              "求 b 与 c 的值",
+              "代入 (1,0)：1 + b + c = 0",
+              "代入 (3,0)：9 + 3b + c = 0",
+              "两式相减：8 + 2b = 0，b = -4",
+              "代入第一式：1 - 4 + c = 0，c = 3",
+              "解：b = -4，c = 3"
+            ],
+            "highlight": [
+              8
+            ],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=x²-4x+3",
+              "points": [
+                {
+                  "x": 1,
+                  "y": 0,
+                  "label": "(1,0)"
+                },
+                {
+                  "x": 3,
+                  "y": 0,
+                  "label": "(3,0)"
+                },
+                {
+                  "x": 2,
+                  "y": -1,
+                  "label": "顶点"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "question": "求函数 y = sqrt(x - 2) 的自变量取值范围",
+      "ok": true,
+      "seconds": 49.7,
+      "title": "求自变量取值范围",
+      "scene_count": 5,
+      "storyboard": {
+        "question_type": "function",
+        "title": "求自变量取值范围",
+        "scenes": [
+          {
+            "phase": "intro",
+            "effect": "write",
+            "speech": "题目要求函数 y 等于根号下 x 减 2 的自变量取值范围。自变量要让根号有意义，也就是被开方数不能是负数。",
+            "lines": [
+              "求 y=√(x-2) 的自变量取值范围",
+              "关键：被开方数≥0"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "把函数图像画出来。这是根号函数，图像从点 (2,0) 开始，向右上方延伸，只在 x 大于等于 2 的部分有图像。",
+            "lines": [
+              "求 y=√(x-2) 的自变量取值范围",
+              "关键：被开方数≥0",
+              "图像从(2,0)出发向右上延伸"
+            ],
+            "highlight": [],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=√(x-2)",
+              "points": [
+                {
+                  "x": 2,
+                  "y": 0,
+                  "label": "端点(2,0)"
+                }
+              ]
+            }
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "根号有意义，被开方数 x 减 2 必须大于等于 0，列出不等式 x 减 2 大于等于 0。",
+            "lines": [
+              "求 y=√(x-2) 的自变量取值范围",
+              "关键：被开方数≥0",
+              "图像从(2,0)出发向右上延伸",
+              "x-2≥0"
+            ],
+            "highlight": [],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=√(x-2)",
+              "points": [
+                {
+                  "x": 2,
+                  "y": 0,
+                  "label": "端点(2,0)"
+                }
+              ]
+            }
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "解这个不等式，两边同时加 2，得到 x 大于等于 2。",
+            "lines": [
+              "求 y=√(x-2) 的自变量取值范围",
+              "关键：被开方数≥0",
+              "图像从(2,0)出发向右上延伸",
+              "x-2≥0",
+              "x≥2"
+            ],
+            "highlight": [],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=√(x-2)",
+              "points": [
+                {
+                  "x": 2,
+                  "y": 0,
+                  "label": "端点(2,0)"
+                }
+              ]
+            }
+          },
+          {
+            "phase": "conclusion",
+            "effect": "highlight",
+            "speech": "所以，函数 y 等于根号下 x 减 2 的自变量取值范围是 x 大于等于 2。",
+            "lines": [
+              "求 y=√(x-2) 的自变量取值范围",
+              "关键：被开方数≥0",
+              "图像从(2,0)出发向右上延伸",
+              "x-2≥0",
+              "x≥2",
+              "结论：自变量取值范围 x≥2"
+            ],
+            "highlight": [
+              6
+            ],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=√(x-2)",
+              "points": [
+                {
+                  "x": 2,
+                  "y": 0,
+                  "label": "端点(2,0)"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "question": "求二次函数 y = -x^2 + 2x + 3 的图象与 x 轴的交点坐标",
+      "ok": true,
+      "seconds": 52.0,
+      "title": "二次函数与x轴的交点",
+      "scene_count": 7,
+      "storyboard": {
+        "question_type": "function",
+        "title": "二次函数与x轴的交点",
+        "scenes": [
+          {
+            "phase": "intro",
+            "effect": "write",
+            "speech": "题目要求二次函数 y 等于负 x 的平方加 2x 加 3 的图象与 x 轴的交点坐标。图象与 x 轴相交时，纵坐标 y 等于 0，所以我们只需要解方程。",
+            "lines": [
+              "求 y=-x²+2x+3 与 x 轴的交点",
+              "思路：与 x 轴相交，令 y=0"
+            ],
+            "highlight": [],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=-x²+2x+3",
+              "points": []
+            }
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "先看这个二次函数的图象，二次项系数是负的，抛物线开口向下，它和 x 轴有两个交点。",
+            "lines": [
+              "求 y=-x²+2x+3 与 x 轴的交点",
+              "思路：与 x 轴相交，令 y=0",
+              "图象：开口向下的抛物线"
+            ],
+            "highlight": [],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=-x²+2x+3",
+              "points": []
+            }
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第一步，令 y 等于 0，把函数问题变成方程问题，得到负 x 的平方加 2x 加 3 等于 0。",
+            "lines": [
+              "求 y=-x²+2x+3 与 x 轴的交点",
+              "思路：与 x 轴相交，令 y=0",
+              "图象：开口向下的抛物线",
+              "令 y=0：-x²+2x+3=0"
+            ],
+            "highlight": [],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=-x²+2x+3",
+              "points": []
+            }
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第二步，为了解方程，两边同时乘负一，二次项系数变正，得到 x 的平方减 2x 减 3 等于 0。",
+            "lines": [
+              "求 y=-x²+2x+3 与 x 轴的交点",
+              "思路：与 x 轴相交，令 y=0",
+              "图象：开口向下的抛物线",
+              "令 y=0：-x²+2x+3=0",
+              "两边乘 -1：x²-2x-3=0"
+            ],
+            "highlight": [],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=-x²+2x+3",
+              "points": []
+            }
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第三步，用因式分解，乘积等于负 3、和等于负 2 的两个数是负 3 和 1，所以分解成 x 减 3 乘 x 加 1 等于 0。",
+            "lines": [
+              "求 y=-x²+2x+3 与 x 轴的交点",
+              "思路：与 x 轴相交，令 y=0",
+              "图象：开口向下的抛物线",
+              "令 y=0：-x²+2x+3=0",
+              "两边乘 -1：x²-2x-3=0",
+              "因式分解：(x-3)(x+1)=0"
+            ],
+            "highlight": [],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=-x²+2x+3",
+              "points": []
+            }
+          },
+          {
+            "phase": "step",
+            "effect": "highlight",
+            "speech": "两个因式的乘积为 0，必有一个因式为 0，所以 x 减 3 等于 0 或 x 加 1 等于 0，解得 x 等于 3 或 x 等于负 1。",
+            "lines": [
+              "求 y=-x²+2x+3 与 x 轴的交点",
+              "思路：与 x 轴相交，令 y=0",
+              "图象：开口向下的抛物线",
+              "令 y=0：-x²+2x+3=0",
+              "两边乘 -1：x²-2x-3=0",
+              "因式分解：(x-3)(x+1)=0",
+              "x=3 或 x=-1"
+            ],
+            "highlight": [
+              7
+            ],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=-x²+2x+3",
+              "points": [
+                {
+                  "x": -1,
+                  "y": 0,
+                  "label": "交点(-1,0)"
+                },
+                {
+                  "x": 3,
+                  "y": 0,
+                  "label": "交点(3,0)"
+                }
+              ]
+            }
+          },
+          {
+            "phase": "conclusion",
+            "effect": "highlight",
+            "speech": "把横坐标 3 和负 1 分别代回 y 等于 0，得到两个交点，所以图象与 x 轴的交点坐标是 (3,0) 和 (-1,0)。",
+            "lines": [
+              "求 y=-x²+2x+3 与 x 轴的交点",
+              "思路：与 x 轴相交，令 y=0",
+              "图象：开口向下的抛物线",
+              "令 y=0：-x²+2x+3=0",
+              "两边乘 -1：x²-2x-3=0",
+              "因式分解：(x-3)(x+1)=0",
+              "x=3 或 x=-1",
+              "交点坐标：(3,0) 和 (-1,0)"
+            ],
+            "highlight": [
+              8
+            ],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=-x²+2x+3",
+              "points": [
+                {
+                  "x": -1,
+                  "y": 0,
+                  "label": "交点(-1,0)"
+                },
+                {
+                  "x": 3,
+                  "y": 0,
+                  "label": "交点(3,0)"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "question": "反比例函数 y = k/x 的图象经过点 (3, 2)，求 k 的值",
+      "ok": true,
+      "seconds": 53.1,
+      "title": "反比例函数求 k 值",
+      "scene_count": 5,
+      "storyboard": {
+        "question_type": "function",
+        "title": "反比例函数求 k 值",
+        "scenes": [
+          {
+            "phase": "intro",
+            "effect": "write",
+            "speech": "我们来看这道题：反比例函数 y 等于 x 分之 k 的图象经过点 (3, 2)，要求 k 的值。图象上每个点的坐标，都满足 y 等于 x 分之 k 这个关系式。",
+            "lines": [
+              "反比例函数 y = k/x 过点 (3, 2)",
+              "目标：求 k 的值"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第一步，把已知点代入解析式。点的横坐标 x 等于 3，纵坐标 y 等于 2，代入 y 等于 x 分之 k，就得到 2 等于 3 分之 k。",
+            "lines": [
+              "反比例函数 y = k/x 过点 (3, 2)",
+              "把 x=3，y=2 代入：2 = k/3"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第二步，解这个方程。两边同时乘 3，把分母去掉，得到 k 等于 2 乘 3，也就是 k 等于 6。",
+            "lines": [
+              "反比例函数 y = k/x 过点 (3, 2)",
+              "把 x=3，y=2 代入：2 = k/3",
+              "两边乘 3：k = 2×3 = 6"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "highlight",
+            "speech": "第三步，检验并看图象。把 k 等于 6 代回，得 y 等于 x 分之 6，当 x 等于 3 时 y 等于 2，正好是点 (3, 2)，说明这个点就在图象上。",
+            "lines": [
+              "反比例函数 y = k/x 过点 (3, 2)",
+              "把 x=3，y=2 代入：2 = k/3",
+              "两边乘 3：k = 2×3 = 6",
+              "检验：6÷3 = 2，点(3,2)在图象上 ✓"
+            ],
+            "highlight": [
+              4
+            ],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=6/x",
+              "points": [
+                {
+                  "x": 3,
+                  "y": 2,
+                  "label": "点(3,2)"
+                }
+              ]
+            }
+          },
+          {
+            "phase": "conclusion",
+            "effect": "write",
+            "speech": "所以，k 的值等于 6，这个反比例函数的解析式是 y 等于 x 分之 6。",
+            "lines": [
+              "反比例函数 y = k/x 过点 (3, 2)",
+              "把 x=3，y=2 代入：2 = k/3",
+              "两边乘 3：k = 2×3 = 6",
+              "检验：6÷3 = 2，点(3,2)在图象上 ✓",
+              "所以 k = 6",
+              "解析式：y = 6/x"
+            ],
+            "highlight": [
+              5
+            ],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=6/x",
+              "points": [
+                {
+                  "x": 3,
+                  "y": 2,
+                  "label": "点(3,2)"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "question": "已知 f(x + 1) = 2x + 3，求 f(x) 的解析式",
+      "ok": true,
+      "seconds": 75.0,
+      "title": "换元法求函数解析式",
+      "scene_count": 7,
+      "storyboard": {
+        "question_type": "function",
+        "title": "换元法求函数解析式",
+        "scenes": [
+          {
+            "phase": "intro",
+            "effect": "write",
+            "speech": "先看题目：已知 f(x 加 1) 等于 2x 加 3，要求 f(x) 的解析式。注意，括号里是 x 加 1 而不是 x，所以不能直接把右边的 x 当成 f 的自变量。我们可以用换元法来处理。",
+            "lines": [
+              "已知：f(x+1) = 2x + 3",
+              "求：f(x) 的解析式"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第一步，设 t 等于 x 加 1。再从这个式子反解出 x，得到 x 等于 t 减 1。这样后面所有的 x 都可以用 t 来表示。",
+            "lines": [
+              "已知：f(x+1) = 2x + 3",
+              "求：f(x) 的解析式",
+              "设 t = x + 1，则 x = t - 1"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第二步，把原式中的 x 加 1 换成 t，把右边的 x 换成 t 减 1，原式就变成 f(t) 等于 2 乘上 t 减 1，再加 3。",
+            "lines": [
+              "已知：f(x+1) = 2x + 3",
+              "求：f(x) 的解析式",
+              "设 t = x + 1，则 x = t - 1",
+              "f(t) = 2(t-1)+3"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "highlight",
+            "speech": "第三步，去括号化简：2 乘 t 得 2t，2 乘负 1 得负 2，负 2 加 3 等于 1，所以 f(t) 等于 2t 加 1。",
+            "lines": [
+              "已知：f(x+1) = 2x + 3",
+              "求：f(x) 的解析式",
+              "设 t = x + 1，则 x = t - 1",
+              "f(t) = 2(t-1)+3",
+              "f(t) = 2t - 2 + 3 = 2t + 1"
+            ],
+            "highlight": [
+              5
+            ],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第四步，f(t) 等于 2t 加 1 中，t 只是自变量的记号，换成 x 完全一样，所以 f(x) 等于 2x 加 1。右边画出它的图像，是一条上升的直线。",
+            "lines": [
+              "已知：f(x+1) = 2x + 3",
+              "求：f(x) 的解析式",
+              "设 t = x + 1，则 x = t - 1",
+              "f(t) = 2(t-1)+3",
+              "f(t) = 2t - 2 + 3 = 2t + 1",
+              "f(x) = 2x + 1"
+            ],
+            "highlight": [
+              6
+            ],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=2x+1",
+              "points": [
+                {
+                  "x": 0,
+                  "y": 1,
+                  "label": "(0,1)"
+                },
+                {
+                  "x": -1,
+                  "y": -1,
+                  "label": "(-1,-1)"
+                }
+              ]
+            }
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "再检验一下：把 x 加 1 代入结果，得到 2 乘 x 加 1 的和再加 1，化简正好是 2x 加 3，和题目给的条件一致。",
+            "lines": [
+              "已知：f(x+1) = 2x + 3",
+              "求：f(x) 的解析式",
+              "设 t = x + 1，则 x = t - 1",
+              "f(t) = 2(t-1)+3",
+              "f(t) = 2t - 2 + 3 = 2t + 1",
+              "f(x) = 2x + 1",
+              "检验：f(x+1)=2(x+1)+1=2x+3 ✓"
+            ],
+            "highlight": [],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=2x+1",
+              "points": [
+                {
+                  "x": 0,
+                  "y": 1,
+                  "label": "(0,1)"
+                },
+                {
+                  "x": -1,
+                  "y": -1,
+                  "label": "(-1,-1)"
+                }
+              ]
+            }
+          },
+          {
+            "phase": "conclusion",
+            "effect": "highlight",
+            "speech": "所以，所求的解析式是 f(x) 等于 2x 加 1。换元法的关键，就是把括号里的整体设成 t，再反解出 x 代回去。",
+            "lines": [
+              "已知：f(x+1) = 2x + 3",
+              "求：f(x) 的解析式",
+              "设 t = x + 1，则 x = t - 1",
+              "f(t) = 2(t-1)+3",
+              "f(t) = 2t - 2 + 3 = 2t + 1",
+              "f(x) = 2x + 1",
+              "检验：f(x+1)=2(x+1)+1=2x+3 ✓",
+              "答案：f(x) = 2x + 1"
+            ],
+            "highlight": [
+              8
+            ],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=2x+1",
+              "points": [
+                {
+                  "x": 0,
+                  "y": 1,
+                  "label": "(0,1)"
+                },
+                {
+                  "x": -1,
+                  "y": -1,
+                  "label": "(-1,-1)"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "question": "写出抛物线 y = 2(x - 1)^2 + 3 的顶点坐标与开口方向",
+      "ok": true,
+      "seconds": 59.6,
+      "title": "抛物线的顶点与开口",
+      "scene_count": 5,
+      "storyboard": {
+        "question_type": "function",
+        "title": "抛物线的顶点与开口",
+        "scenes": [
+          {
+            "phase": "intro",
+            "effect": "write",
+            "speech": "题目要求写出抛物线的顶点坐标与开口方向。这个式子已经是顶点式，y 等于 a 乘 x 减 h 的平方再加 k。",
+            "lines": [
+              "求 y=2(x-1)²+3 的顶点与开口方向",
+              "顶点式：y=a(x-h)²+k"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "先看开口方向。顶点式里 a 等于 2，2 大于 0，所以抛物线开口向上。",
+            "lines": [
+              "求 y=2(x-1)²+3 的顶点与开口方向",
+              "顶点式：y=a(x-h)²+k",
+              "这里 a=2",
+              "因为 2>0，所以开口向上"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "再找顶点。顶点式中 h 等于 1，k 等于 3，所以顶点横坐标是 1，纵坐标是 3。",
+            "lines": [
+              "求 y=2(x-1)²+3 的顶点与开口方向",
+              "顶点式：y=a(x-h)²+k",
+              "这里 a=2",
+              "因为 2>0，所以开口向上",
+              "对应 h=1，k=3"
+            ],
+            "highlight": [],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=2(x-1)²+3",
+              "points": [
+                {
+                  "x": 1,
+                  "y": 3,
+                  "label": "顶点"
+                }
+              ]
+            }
+          },
+          {
+            "phase": "step",
+            "effect": "highlight",
+            "speech": "因此顶点坐标是横坐标 1、纵坐标 3。结合开口向上，图像的最低点就在这里。",
+            "lines": [
+              "求 y=2(x-1)²+3 的顶点与开口方向",
+              "顶点式：y=a(x-h)²+k",
+              "这里 a=2",
+              "因为 2>0，所以开口向上",
+              "对应 h=1，k=3",
+              "顶点坐标：(1, 3)"
+            ],
+            "highlight": [
+              6
+            ],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=2(x-1)²+3",
+              "points": [
+                {
+                  "x": 1,
+                  "y": 3,
+                  "label": "顶点"
+                }
+              ]
+            }
+          },
+          {
+            "phase": "conclusion",
+            "effect": "highlight",
+            "speech": "所以答案是：抛物线顶点坐标为横坐标 1、纵坐标 3，开口向上。",
+            "lines": [
+              "求 y=2(x-1)²+3 的顶点与开口方向",
+              "顶点式：y=a(x-h)²+k",
+              "这里 a=2",
+              "因为 2>0，所以开口向上",
+              "对应 h=1，k=3",
+              "顶点坐标：(1, 3)",
+              "答案：顶点(1,3)，开口向上"
+            ],
+            "highlight": [
+              7
+            ],
+            "figure": {
+              "kind": "graph",
+              "expr": "y=2(x-1)²+3",
+              "points": [
+                {
+                  "x": 1,
+                  "y": 3,
+                  "label": "顶点"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "question": "一个数与 5 的和的 2 倍等于 18，求这个数",
+      "ok": true,
+      "seconds": 56.0,
+      "title": "和的两倍等于18",
+      "scene_count": 7,
+      "storyboard": {
+        "question_type": "equation",
+        "title": "和的两倍等于18",
+        "scenes": [
+          {
+            "phase": "intro",
+            "effect": "write",
+            "speech": "我们来看题目：一个数与 5 的和的 2 倍等于 18，求这个数。把它翻译成式子，设这个数为 x，那么 x 加 5 的和的 2 倍，就是 2 乘 x 加 5 的括号，等于 18。",
+            "lines": [
+              "设这个数为 x",
+              "2(x + 5) = 18"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第一步，去括号。把 2 分别乘到括号里的 x 和 5 上，得到 2x 加 10 等于 18。",
+            "lines": [
+              "设这个数为 x",
+              "2(x + 5) = 18",
+              "去括号：2x + 10 = 18"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第二步，移项。把常数项 10 移到右边，左边剩下 2x，右边是 18 减 10。",
+            "lines": [
+              "设这个数为 x",
+              "2(x + 5) = 18",
+              "去括号：2x + 10 = 18",
+              "移项：2x = 18 - 10"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第三步，合并同类项。右边 18 减 10 等于 8，所以方程变成 2x 等于 8。",
+            "lines": [
+              "设这个数为 x",
+              "2(x + 5) = 18",
+              "去括号：2x + 10 = 18",
+              "移项：2x = 18 - 10",
+              "合并：2x = 8"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第四步，系数化为一。两边同时除以 2，左边 2x 除以 2 得 x，右边 8 除以 2 得 4，所以 x 等于 4。",
+            "lines": [
+              "设这个数为 x",
+              "2(x + 5) = 18",
+              "去括号：2x + 10 = 18",
+              "移项：2x = 18 - 10",
+              "合并：2x = 8",
+              "两边除以 2：x = 4"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "highlight",
+            "speech": "我们来检验一下。把 x 等于 4 代回原式，4 加 5 等于 9，9 的 2 倍正好是 18，和题目给的相等，说明解对了。",
+            "lines": [
+              "设这个数为 x",
+              "2(x + 5) = 18",
+              "去括号：2x + 10 = 18",
+              "移项：2x = 18 - 10",
+              "合并：2x = 8",
+              "两边除以 2：x = 4",
+              "检验：2×(4+5)=2×9=18 ✓"
+            ],
+            "highlight": [
+              7
+            ],
+            "figure": null
+          },
+          {
+            "phase": "conclusion",
+            "effect": "write",
+            "speech": "所以，这个数是 4：它加上 5 得 9，9 的 2 倍正好等于 18。",
+            "lines": [
+              "设这个数为 x",
+              "2(x + 5) = 18",
+              "去括号：2x + 10 = 18",
+              "移项：2x = 18 - 10",
+              "合并：2x = 8",
+              "两边除以 2：x = 4",
+              "检验：2×(4+5)=2×9=18 ✓",
+              "答：这个数是 4"
+            ],
+            "highlight": [
+              8
+            ],
+            "figure": null
+          }
+        ]
+      }
+    },
+    {
+      "question": "甲、乙两人的速度和为每小时 30 千米，甲比乙每小时快 4 千米，求乙的速度",
+      "ok": true,
+      "seconds": 61.6,
+      "title": "甲比乙快4千米",
+      "scene_count": 7,
+      "storyboard": {
+        "question_type": "equation",
+        "title": "甲比乙快4千米",
+        "scenes": [
+          {
+            "phase": "intro",
+            "effect": "write",
+            "speech": "先看题目：甲、乙两人的速度和是每小时 30 千米，甲比乙每小时快 4 千米，求乙的速度。我们把乙的速度设为 x 千米每小时，那么甲的速度就是 x 加 4 千米每小时。",
+            "lines": [
+              "甲的速度 + 乙的速度 = 30",
+              "设乙的速度为 x，则甲为 x+4"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第一步，根据两人的速度和是 30 千米每小时，列出方程：x 加上括号 x 加 4 括号，等于 30。",
+            "lines": [
+              "甲的速度 + 乙的速度 = 30",
+              "设乙的速度为 x，则甲为 x+4",
+              "列方程：x + (x+4) = 30"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第二步，去括号。括号前面是加号，直接把括号去掉，得到 2x 加 4 等于 30。",
+            "lines": [
+              "甲的速度 + 乙的速度 = 30",
+              "设乙的速度为 x，则甲为 x+4",
+              "列方程：x + (x+4) = 30",
+              "去括号：2x + 4 = 30"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第三步，移项。把正 4 移到等号右边变成负 4，得到 2x 等于 30 减 4，也就是 2x 等于 26。",
+            "lines": [
+              "甲的速度 + 乙的速度 = 30",
+              "设乙的速度为 x，则甲为 x+4",
+              "列方程：x + (x+4) = 30",
+              "去括号：2x + 4 = 30",
+              "移项：2x = 26"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第四步，系数化为一。两边同时除以 2，左边剩下 x，右边 26 除以 2 等于 13，所以 x 等于 13。",
+            "lines": [
+              "甲的速度 + 乙的速度 = 30",
+              "设乙的速度为 x，则甲为 x+4",
+              "列方程：x + (x+4) = 30",
+              "去括号：2x + 4 = 30",
+              "移项：2x = 26",
+              "系数化为一：x = 13"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "highlight",
+            "speech": "第五步，检验。乙的速度是 13 千米每小时，甲的速度就是 17 千米每小时。13 加 17 等于 30，17 减 13 等于 4，两个条件都符合，说明解是对的。",
+            "lines": [
+              "甲的速度 + 乙的速度 = 30",
+              "设乙的速度为 x，则甲为 x+4",
+              "列方程：x + (x+4) = 30",
+              "去括号：2x + 4 = 30",
+              "移项：2x = 26",
+              "系数化为一：x = 13",
+              "检验：13+17=30 ✓，17-13=4 ✓"
+            ],
+            "highlight": [
+              7
+            ],
+            "figure": null
+          },
+          {
+            "phase": "conclusion",
+            "effect": "write",
+            "speech": "所以，乙的速度是 13 千米每小时，甲的速度是 17 千米每小时。答：乙的速度为 13 千米每小时。",
+            "lines": [
+              "甲的速度 + 乙的速度 = 30",
+              "设乙的速度为 x，则甲为 x+4",
+              "列方程：x + (x+4) = 30",
+              "去括号：2x + 4 = 30",
+              "移项：2x = 26",
+              "系数化为一：x = 13",
+              "检验：13+17=30 ✓，17-13=4 ✓",
+              "答：乙的速度是 13 千米/小时"
+            ],
+            "highlight": [
+              8
+            ],
+            "figure": null
+          }
+        ]
+      }
+    },
+    {
+      "question": "三个连续整数的和是 48，求这三个数",
+      "ok": true,
+      "seconds": 73.8,
+      "title": "三个连续整数的和",
+      "scene_count": 7,
+      "storyboard": {
+        "question_type": "equation",
+        "title": "三个连续整数的和",
+        "scenes": [
+          {
+            "phase": "intro",
+            "effect": "write",
+            "speech": "我们先读题：三个连续整数的和是 48，求这三个数。连续整数之间都相差 1，所以设最小的那个数为 x，另外两个数就是 x 加 1 和 x 加 2。",
+            "lines": [
+              "三个连续整数的和是 48",
+              "设最小的数为 x",
+              "三个数为 x、x+1、x+2"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第一步，把三个数加起来等于 48，列出方程：x 加括号 x 加 1 加括号 x 加 2 等于 48。去括号合并同类项，得到 3x 加 3 等于 48。",
+            "lines": [
+              "三个连续整数的和是 48",
+              "设最小的数为 x",
+              "三个数为 x、x+1、x+2",
+              "列方程：x+(x+1)+(x+2)=48",
+              "合并同类项：3x+3=48"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第二步，把常数项 3 移到等号右边，两边同时减 3，得到 3x 等于 45。",
+            "lines": [
+              "三个连续整数的和是 48",
+              "设最小的数为 x",
+              "三个数为 x、x+1、x+2",
+              "列方程：x+(x+1)+(x+2)=48",
+              "合并同类项：3x+3=48",
+              "两边减 3：3x=45"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第三步，两边同时除以 3，把系数化为一，解得 x 等于 15，这就是最小的那个数。",
+            "lines": [
+              "三个连续整数的和是 48",
+              "设最小的数为 x",
+              "三个数为 x、x+1、x+2",
+              "列方程：x+(x+1)+(x+2)=48",
+              "合并同类项：3x+3=48",
+              "两边减 3：3x=45",
+              "两边除以 3：x=15"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "erase",
+            "speech": "最小的数已经求出来了。前面设未知数和题目条件的板书都用完了，我们把它们擦掉，腾出地方写最后两步。",
+            "lines": [
+              "列方程：x+(x+1)+(x+2)=48",
+              "合并同类项：3x+3=48",
+              "两边减 3：3x=45",
+              "两边除以 3：x=15"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "接着算另外两个数：15 加 1 等于 16，15 加 2 等于 17。检验一下，15 加 16 加 17 正好等于 48，和题目的条件一致，说明结果正确。",
+            "lines": [
+              "列方程：x+(x+1)+(x+2)=48",
+              "合并同类项：3x+3=48",
+              "两边减 3：3x=45",
+              "两边除以 3：x=15",
+              "另两数：15+1=16，15+2=17",
+              "检验：15+16+17=48 ✓"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "conclusion",
+            "effect": "write",
+            "speech": "所以，这三个连续整数是 15、16 和 17。",
+            "lines": [
+              "列方程：x+(x+1)+(x+2)=48",
+              "合并同类项：3x+3=48",
+              "两边减 3：3x=45",
+              "两边除以 3：x=15",
+              "另两数：15+1=16，15+2=17",
+              "检验：15+16+17=48 ✓",
+              "答：这三个数是 15、16、17"
+            ],
+            "highlight": [
+              7
+            ],
+            "figure": null
+          }
+        ]
+      }
+    },
+    {
+      "question": "鸡兔同笼，共有 35 个头、94 只脚，问鸡和兔各有多少只",
+      "ok": true,
+      "seconds": 64.3,
+      "title": "鸡兔同笼问题",
+      "scene_count": 7,
+      "storyboard": {
+        "question_type": "equation",
+        "title": "鸡兔同笼问题",
+        "scenes": [
+          {
+            "phase": "intro",
+            "effect": "write",
+            "speech": "我们来看这道题：鸡兔同笼，一共有 35 个头、94 只脚，问鸡和兔各有多少只。我们可以用方程来解，先设鸡有 x 只，那么兔子就剩下 35 减 x 只。",
+            "lines": [
+              "鸡兔同笼：35 个头，94 只脚",
+              "设鸡有 x 只，兔有 35 - x 只"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第一步，根据脚的数量列方程。每只鸡 2 只脚，每只兔 4 只脚，鸡和兔的脚加起来一共 94 只，于是得到 2x 加 4 乘 35 减 x 等于 94。",
+            "lines": [
+              "鸡兔同笼：35 个头，94 只脚",
+              "设鸡有 x 只，兔有 35 - x 只",
+              "2x + 4(35 - x) = 94"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第二步，去括号。把 4 乘进括号里，4 乘 35 得 140，4 乘负 x 得负 4x，方程变成 2x 加 140 减 4x 等于 94。",
+            "lines": [
+              "鸡兔同笼：35 个头，94 只脚",
+              "设鸡有 x 只，兔有 35 - x 只",
+              "2x + 4(35 - x) = 94",
+              "去括号：2x + 140 - 4x = 94"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第三步，合并同类项并移项。2x 减 4x 得负 2x，把 140 移到右边要变号，得到负 2x 等于 94 减 140，也就是负 2x 等于负 46。",
+            "lines": [
+              "鸡兔同笼：35 个头，94 只脚",
+              "设鸡有 x 只，兔有 35 - x 只",
+              "2x + 4(35 - x) = 94",
+              "去括号：2x + 140 - 4x = 94",
+              "合并移项：-2x = 94 - 140",
+              "-2x = -46"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第四步，把系数化为一。两边同时除以负 2，负 46 除以负 2 得 23，所以 x 等于 23。兔子就是 35 减 23，等于 12 只。",
+            "lines": [
+              "鸡兔同笼：35 个头，94 只脚",
+              "设鸡有 x 只，兔有 35 - x 只",
+              "2x + 4(35 - x) = 94",
+              "去括号：2x + 140 - 4x = 94",
+              "合并移项：-2x = 94 - 140",
+              "-2x = -46",
+              "两边除以 -2：x = 23",
+              "兔：35 - 23 = 12"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "highlight",
+            "speech": "我们把结果代回题目检验一下。头数 23 加 12 等于 35，符合；脚数 2 乘 23 得 46，4 乘 12 得 48，加起来正好 94 只，完全符合题意。",
+            "lines": [
+              "鸡兔同笼：35 个头，94 只脚",
+              "设鸡有 x 只，兔有 35 - x 只",
+              "2x + 4(35 - x) = 94",
+              "去括号：2x + 140 - 4x = 94",
+              "合并移项：-2x = 94 - 140",
+              "-2x = -46",
+              "两边除以 -2：x = 23",
+              "兔：35 - 23 = 12"
+            ],
+            "highlight": [
+              7,
+              8
+            ],
+            "figure": null
+          },
+          {
+            "phase": "conclusion",
+            "effect": "write",
+            "speech": "检验通过，头数 35 个、脚数 94 只都满足。所以答案是：鸡有 23 只，兔有 12 只。",
+            "lines": [
+              "鸡兔同笼：35 个头，94 只脚",
+              "设鸡有 x 只，兔有 35 - x 只",
+              "2x + 4(35 - x) = 94",
+              "去括号：2x + 140 - 4x = 94",
+              "合并移项：-2x = 94 - 140",
+              "-2x = -46",
+              "两边除以 -2：x = 23",
+              "答：鸡 23 只，兔 12 只"
+            ],
+            "highlight": [
+              8
+            ],
+            "figure": null
+          }
+        ]
+      }
+    },
+    {
+      "question": "某商品原价 200 元，先打八折，再涨价 10%，求现价",
+      "ok": true,
+      "seconds": 65.3,
+      "title": "打折再涨价求现价",
+      "scene_count": 6,
+      "storyboard": {
+        "question_type": "equation",
+        "title": "打折再涨价求现价",
+        "scenes": [
+          {
+            "phase": "intro",
+            "effect": "write",
+            "speech": "我们先看题目：某商品原价 200 元，先打八折，再涨价 10%，求现在的价格。打八折就是按原价的百分之八十卖，涨价百分之十是在打折后的价格上加。",
+            "lines": [
+              "原价 200 元，先打八折，再涨价 10%",
+              "求现价",
+              "打八折 = 原价 × 0.8"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第一步先算打折后的价格。打八折就是乘 0.8，200 乘 0.8 等于 160，所以打折后是 160 元。",
+            "lines": [
+              "原价 200 元，先打八折，再涨价 10%",
+              "求现价",
+              "打八折 = 原价 × 0.8",
+              "200×0.8 = 160（元）"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第二步再涨价百分之十。涨价的基数是打折后的 160 元，所以要在 160 的基础上乘 1 加 10%，也就是乘 1.1。",
+            "lines": [
+              "原价 200 元，先打八折，再涨价 10%",
+              "求现价",
+              "打八折 = 原价 × 0.8",
+              "200×0.8 = 160（元）",
+              "涨价 10% = 打折价 × 1.1"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "算一算，160 乘 1.1 等于 176。也可以合并成一个综合算式：200 乘 0.8 再乘 1.1，结果同样是 176 元。",
+            "lines": [
+              "原价 200 元，先打八折，再涨价 10%",
+              "求现价",
+              "200×0.8 = 160（元）",
+              "160×1.1 = 176（元）",
+              "综合算式：200×0.8×1.1 = 176"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "highlight",
+            "speech": "我们回头检验一下。160 元比 200 元少，符合打折；176 元比 160 元多 16 元，16 除以 160 正好是 10%，确实涨了百分之十。",
+            "lines": [
+              "原价 200 元，先打八折，再涨价 10%",
+              "求现价",
+              "200×0.8 = 160（元）",
+              "160×1.1 = 176（元）",
+              "综合算式：200×0.8×1.1 = 176",
+              "检验：(176-160)÷160 = 10% ✓"
+            ],
+            "highlight": [
+              6
+            ],
+            "figure": null
+          },
+          {
+            "phase": "conclusion",
+            "effect": "write",
+            "speech": "所以，这件商品的现价是 176 元。注意涨价是在打折价的基础上算的，不能拿原价去算。",
+            "lines": [
+              "原价 200 元，先打八折，再涨价 10%",
+              "200×0.8 = 160（元）",
+              "160×1.1 = 176（元）",
+              "综合算式：200×0.8×1.1 = 176",
+              "答：现价 176 元"
+            ],
+            "highlight": [
+              5
+            ],
+            "figure": null
+          }
+        ]
+      }
+    }
+  ]
+}

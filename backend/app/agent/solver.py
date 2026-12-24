@@ -11,11 +11,11 @@ import base64
 import hashlib
 import os
 from collections.abc import AsyncIterator
-from datetime import datetime, timezone
+from datetime import datetime
 
 from app.agent.loop import agent_events
 from app.agent.prompts import SOLVE_SYSTEM_PROMPT
-from app.llm.client import get_client, route_options
+from app.llm.client import get_client, model_name, route_options
 from app.kb import service
 from app.ocr.engine import recognize
 from app.store import db
@@ -130,10 +130,10 @@ async def solve_stream(
         history: list[db.MessageRow] = []
         if session_id:
             history = db.get_messages(session_id)
-            # 首条消息定为会话标题：取文字前 24 字，纯图片题用时间命名
+            # 首条消息定为会话标题：取文字前 24 字，纯图片题用本地时间命名
             if not history:
                 title = question.strip()[:24] if question.strip() else (
-                    "图片题 " + datetime.now(timezone.utc).strftime("%m-%d %H:%M")
+                    "图片题 " + datetime.now().astimezone().strftime("%m-%d %H:%M")
                 )
                 db.rename_session(session_id, title)
             image_path = ""
@@ -145,10 +145,12 @@ async def solve_stream(
         # 题库复用只在会话首轮参与：追问的答案依赖上下文，缓存会张冠李戴
         first_turn = not history
         reuse = _reuse_enabled() and first_turn
+        # 题库条目按模型分开存取，换模型提问拿到的是该模型自己的解答
+        model = model_name(model_alias)
         image_hash = None
         if reuse:
             image_hash = hashlib.sha256(image_bytes).hexdigest() if image_bytes else ""
-            cached = db.get_solution(question_key(question, image_hash))
+            cached = db.get_solution(question_key(question, image_hash, model))
             if cached:
                 yield _event("stage", stage="solve", status="running", label="题库命中，直接返回")
                 for chunk in _replay_chunks(cached["answer"]):
@@ -222,7 +224,7 @@ async def solve_stream(
         messages.append(
             {"role": "user", "content": build_user_content(question, ocr_markdown, image_data_url)}
         )
-        client, model = get_client(model_alias)
+        client, _ = get_client(model_alias)
         style, extra_params = route_options(model_alias)
         yield _event("stage", stage="solve", status="running", label="模型求解中", model=model)
         # 智能体循环：正文累积为最终解答，工具轮次之间的过渡正文不算数
@@ -237,7 +239,7 @@ async def solve_stream(
             answer_id = db.add_message(session_id, "assistant", buffer, model=model)
         if reuse and buffer:
             db.put_solution(
-                question_key(question, image_hash or ""), search_text, buffer, model
+                question_key(question, image_hash or "", model), search_text, buffer, model
             )
     except Exception as exc:  # noqa: BLE001 统一转成 error 事件，前端可展示
         yield _event("error", message=str(exc))

@@ -51,13 +51,15 @@ def _connect() -> sqlite3.Connection:
                 created_at TEXT NOT NULL
             );
             CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id, id);
-            CREATE TABLE IF NOT EXISTS tasks (
+            CREATE TABLE IF NOT EXISTS videos (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 message_id INTEGER NOT NULL,
                 status TEXT NOT NULL DEFAULT 'pending',
+                stage TEXT NOT NULL DEFAULT '',
                 attempt INTEGER NOT NULL DEFAULT 0,
                 error TEXT NOT NULL DEFAULT '',
                 video_path TEXT NOT NULL DEFAULT '',
+                storyboard TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             );
@@ -72,12 +74,6 @@ def _connect() -> sqlite3.Connection:
                 question TEXT NOT NULL,
                 answer TEXT NOT NULL,
                 model TEXT NOT NULL DEFAULT '',
-                created_at TEXT NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS speeches (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                message_id INTEGER NOT NULL,
-                path TEXT NOT NULL,
                 created_at TEXT NOT NULL
             );
             CREATE TABLE IF NOT EXISTS kb_documents (
@@ -205,68 +201,6 @@ def get_message(message_id: int) -> MessageRow | None:
     return MessageRow(**dict(row)) if row else None
 
 
-def create_task(message_id: int) -> int:
-    """登记一个动画渲染任务，返回任务 ID。"""
-    now = _now()
-    with _LOCK:
-        conn = _connect()
-        cursor = conn.execute(
-            "INSERT INTO tasks (message_id, status, created_at, updated_at) VALUES (?, 'pending', ?, ?)",
-            (message_id, now, now),
-        )
-        conn.commit()
-    return cursor.lastrowid
-
-
-def update_task(
-    task_id: int,
-    status: str | None = None,
-    attempt: int | None = None,
-    error: str | None = None,
-    video_path: str | None = None,
-) -> None:
-    """按字段更新任务，未给的字段保持原值。"""
-    sets, params = [], []
-    for column, value in (
-        ("status", status),
-        ("attempt", attempt),
-        ("error", error),
-        ("video_path", video_path),
-    ):
-        if value is not None:
-            sets.append(f"{column} = ?")
-            params.append(value)
-    if not sets:
-        return
-    sets.append("updated_at = ?")
-    params.append(_now())
-    params.append(task_id)
-    with _LOCK:
-        _connect().execute(f"UPDATE tasks SET {', '.join(sets)} WHERE id = ?", params)
-        _CONN.commit()
-
-
-def get_task(task_id: int) -> dict | None:
-    with _LOCK:
-        row = _connect().execute(
-            "SELECT id, message_id, status, attempt, error, video_path, created_at, updated_at"
-            " FROM tasks WHERE id = ?",
-            (task_id,),
-        ).fetchone()
-    return dict(row) if row else None
-
-
-def mark_interrupted_tasks() -> None:
-    """服务启动时把上次遗留的未完成任务标记失败，避免永远轮询。"""
-    with _LOCK:
-        _connect().execute(
-            "UPDATE tasks SET status = 'failed', error = '服务重启，任务中断', updated_at = ?"
-            " WHERE status IN ('pending', 'rendering')",
-            (_now(),),
-        )
-        _CONN.commit()
-
-
 def get_ocr_cache(image_bytes: bytes) -> str | None:
     """按图片字节哈希取识别缓存，未命中返回 None。"""
     digest = hashlib.sha256(image_bytes).hexdigest()
@@ -330,66 +264,104 @@ def find_similar_solution(text: str, min_sim: float, max_sim: float) -> dict | N
     return best
 
 
-def get_latest_task(message_id: int) -> dict | None:
-    """某条消息最近一次动画任务，供刷新后恢复进度。"""
-    tasks = get_tasks_for_message(message_id)
-    return tasks[0] if tasks else None
+# ---------- 讲题视频 ----------
 
 
-def get_tasks_for_message(message_id: int) -> list[dict]:
-    """某条消息的全部动画任务，最新在前。"""
-    with _LOCK:
-        rows = _connect().execute(
-            "SELECT id, message_id, status, attempt, error, video_path, created_at, updated_at"
-            " FROM tasks WHERE message_id = ? ORDER BY id DESC",
-            (message_id,),
-        ).fetchall()
-    return [dict(row) for row in rows]
-
-
-def delete_task(task_id: int) -> str | None:
-    """删除任务记录，返回其成片的相对路径供调用方清文件。"""
-    with _LOCK:
-        row = _connect().execute(
-            "SELECT video_path FROM tasks WHERE id = ?", (task_id,)
-        ).fetchone()
-        if row is None:
-            return None
-        _connect().execute("DELETE FROM tasks WHERE id = ?", (task_id,))
-        _CONN.commit()
-    return row["video_path"] or None
-
-
-def add_speech(message_id: int, path: str) -> int:
-    """登记一版讲解音频，返回版本 ID。"""
+def create_video(message_id: int) -> int:
+    """登记一个讲题视频任务，返回任务 ID。"""
+    now = _now()
     with _LOCK:
         conn = _connect()
         cursor = conn.execute(
-            "INSERT INTO speeches (message_id, path, created_at) VALUES (?, ?, ?)",
-            (message_id, path, _now()),
+            "INSERT INTO videos (message_id, status, created_at, updated_at) VALUES (?, 'pending', ?, ?)",
+            (message_id, now, now),
         )
         conn.commit()
     return cursor.lastrowid
 
 
-def list_speeches(message_id: int) -> list[dict]:
-    """某条消息的语音版本（当前每条至多一版），最新在前。"""
+def update_video(
+    video_id: int,
+    status: str | None = None,
+    stage: str | None = None,
+    attempt: int | None = None,
+    error: str | None = None,
+    video_path: str | None = None,
+    storyboard: str | None = None,
+) -> None:
+    """按字段更新任务（含当前阶段，供前端透出卡点），未给的保持原值。"""
+    sets, params = [], []
+    for column, value in (
+        ("status", status),
+        ("stage", stage),
+        ("attempt", attempt),
+        ("error", error),
+        ("video_path", video_path),
+        ("storyboard", storyboard),
+    ):
+        if value is not None:
+            sets.append(f"{column} = ?")
+            params.append(value)
+    if not sets:
+        return
+    sets.append("updated_at = ?")
+    params.append(_now())
+    params.append(video_id)
+    with _LOCK:
+        _connect().execute(f"UPDATE videos SET {', '.join(sets)} WHERE id = ?", params)
+        _CONN.commit()
+
+
+_VIDEO_COLUMNS = (
+    "id, message_id, status, stage, attempt, error, video_path, storyboard, created_at, updated_at"
+)
+
+
+def get_video(video_id: int) -> dict | None:
+    with _LOCK:
+        row = _connect().execute(
+            f"SELECT {_VIDEO_COLUMNS} FROM videos WHERE id = ?", (video_id,)
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def get_videos_for_message(message_id: int) -> list[dict]:
+    """某条消息的视频任务，最新在前（当前每条至多一版）。"""
     with _LOCK:
         rows = _connect().execute(
-            "SELECT id, message_id, path, created_at FROM speeches"
-            " WHERE message_id = ? ORDER BY id DESC",
+            f"SELECT {_VIDEO_COLUMNS} FROM videos WHERE message_id = ? ORDER BY id DESC",
             (message_id,),
         ).fetchall()
     return [dict(row) for row in rows]
 
 
-def get_speech(speech_id: int) -> dict | None:
+def get_latest_video(message_id: int) -> dict | None:
+    videos = get_videos_for_message(message_id)
+    return videos[0] if videos else None
+
+
+def delete_video(video_id: int) -> str | None:
+    """删除视频任务记录，返回其成片相对路径供调用方清理文件。"""
     with _LOCK:
         row = _connect().execute(
-            "SELECT id, message_id, path, created_at FROM speeches WHERE id = ?",
-            (speech_id,),
+            "SELECT video_path FROM videos WHERE id = ?", (video_id,)
         ).fetchone()
-    return dict(row) if row else None
+        if row is None:
+            return None
+        _connect().execute("DELETE FROM videos WHERE id = ?", (video_id,))
+        _CONN.commit()
+    return row["video_path"] or None
+
+
+def mark_interrupted_videos() -> None:
+    """服务启动时把上次遗留的未完成视频任务标记失败，避免永远轮询。"""
+    with _LOCK:
+        _connect().execute(
+            "UPDATE videos SET status = 'failed', error = '服务重启，任务中断', updated_at = ?"
+            " WHERE status IN ('pending', 'running')",
+            (_now(),),
+        )
+        _CONN.commit()
 
 
 def delete_session(session_id: str) -> list[str]:
@@ -409,17 +381,11 @@ def delete_session(session_id: str) -> list[str]:
         if message_ids:
             marks = ",".join("?" for _ in message_ids)
             for row in conn.execute(
-                f"SELECT video_path FROM tasks WHERE message_id IN ({marks}) AND video_path != ''",
+                f"SELECT video_path FROM videos WHERE message_id IN ({marks}) AND video_path != ''",
                 message_ids,
             ).fetchall():
                 files.append(row["video_path"])
-            for row in conn.execute(
-                f"SELECT path FROM speeches WHERE message_id IN ({marks})",
-                message_ids,
-            ).fetchall():
-                files.append(row["path"])
-            conn.execute(f"DELETE FROM tasks WHERE message_id IN ({marks})", message_ids)
-            conn.execute(f"DELETE FROM speeches WHERE message_id IN ({marks})", message_ids)
+            conn.execute(f"DELETE FROM videos WHERE message_id IN ({marks})", message_ids)
         conn.execute("DELETE FROM messages WHERE session_id = ?", (session_id,))
         conn.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
         conn.commit()

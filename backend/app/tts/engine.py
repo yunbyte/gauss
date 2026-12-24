@@ -1,9 +1,10 @@
-"""语音合成引擎：口播稿分段转单个 wav 文件。
+"""语音合成引擎：讲题视频的逐段配音。
 
-MeloTTS 中文模型，推理设备自动选择，有可用 CUDA 时用 GPU，否则
-回落 CPU；懒加载并钉在单线程执行器上（与 OCR 同款模式，模型加载
-与推理都不允许跨线程并发）。分段音频按序拼接，段间插 0.4 秒静音，
-产物是单个 wav。
+MeloTTS 中文模型，推理设备跟随 [speech] 配置（auto 由模型自选，有
+CUDA 用 GPU，否则回落 CPU）；懒加载并钉在单线程执行器上（与 OCR
+同款模式，模型加载与推理都不允许跨线程并发）。调用方接口是
+synthesize_one：一段旁白合成一个 wav，返回实测时长（秒）。旁白送
+模型前先经 reading.spoken 规整读法。
 """
 
 from __future__ import annotations
@@ -11,13 +12,11 @@ from __future__ import annotations
 import asyncio
 import os
 import sys
-import tempfile
-import wave
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from app.config import settings
-from app.store.db import MEDIA_DIR
+from app.tts import quality, reading
 
 # 裁剪版 MeloTTS 包体在 vendor 目录，见 vendor/MeloTTS/PATCHES.md。
 # 路径常驻 sys.path：melo 内部存在绝对式包内导入，仅导入瞬间挂载不够。
@@ -39,9 +38,11 @@ import nltk  # noqa: E402
 
 nltk.download = lambda *args, **kwargs: False  # noqa: E402
 
-# 生成音频的输出目录，文件按版本 ID 落盘，多版本并存
-SPEECH_DIR = MEDIA_DIR / "speech"
-SEGMENT_PAUSE_SECONDS = 0.4
+# MeloTTS 首次加载会向 HuggingFace Hub 做版本校验（etag），该请求经
+# requests 默认信任环境代理，办公代理偶发挂起时会把模型加载拖死；
+# 模型本体已在本地缓存，校验限时 5 秒，超时自动回退缓存，不影响
+# 首次下载与真实版本检查
+os.environ.setdefault("HF_HUB_ETAG_TIMEOUT", "5")  # noqa: E402
 
 _EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="tts-engine")
 _MODEL = None
@@ -87,46 +88,21 @@ def _pick_speaker(model) -> int:
     return next(iter(spk2id.values()), 0)
 
 
-def _concat_wav(parts: list[Path], out_path: Path) -> None:
-    """等参数 wav 拼接，段间插静音。"""
-    silence_frames = 0
-    with wave.open(str(parts[0]), "rb") as first:
-        params = first.getparams()
-        silence_frames = int(params.framerate * SEGMENT_PAUSE_SECONDS)
-    silence = b"\x00" * (silence_frames * params.sampwidth * params.nchannels)
-    with wave.open(str(out_path), "wb") as out:
-        out.setparams(params)
-        for index, part in enumerate(parts):
-            if index > 0:
-                out.writeframes(silence)
-            with wave.open(str(part), "rb") as src:
-                out.writeframes(src.readframes(src.getnframes()))
-
-
-def _synthesize_sync(segments: list[str], out_path: Path) -> None:
+def _synthesize_sync(text: str, out_path: Path) -> float:
+    """合成一段旁白并返回实测时长，在专用线程上执行。"""
     model = _get_model()
-    speaker = _pick_speaker(model)
-    SPEECH_DIR.mkdir(parents=True, exist_ok=True)
-    parts: list[Path] = []
-    with tempfile.TemporaryDirectory(prefix="gauss-tts-") as tmp:
-        for index, segment in enumerate(segments):
-            if not segment.strip():
-                continue
-            part_path = Path(tmp) / f"{index}.wav"
-            model.tts_to_file(segment, speaker, str(part_path), speed=1.0)
-            parts.append(part_path)
-        if not parts:
-            raise ValueError("没有可合成的口播段落")
-        _concat_wav(parts, out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    model.tts_to_file(reading.spoken(text), _pick_speaker(model), str(out_path), speed=1.0, quiet=True)
+    return quality.duration(out_path)
 
 
-async def synthesize(segments: list[str], out_path: Path) -> None:
-    """口播稿分段合成并拼接为一个 wav，在专用线程上执行。"""
+async def synthesize_one(text: str, out_path: Path) -> float:
+    """单段文本合成 wav 并返回实测时长（秒），在专用线程上执行。"""
     loop = asyncio.get_running_loop()
-    await loop.run_in_executor(_EXECUTOR, _synthesize_sync, segments, out_path)
+    return await loop.run_in_executor(_EXECUTOR, _synthesize_sync, text, out_path)
 
 
 async def warmup() -> None:
-    """启动期预加载 MeloTTS 模型（首次加载约 30 秒），请求不再承担。"""
+    """启动期预加载 MeloTTS 模型（CPU 上约十秒），请求不再承担。"""
     loop = asyncio.get_running_loop()
     await loop.run_in_executor(_EXECUTOR, _get_model)

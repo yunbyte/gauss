@@ -1,0 +1,211 @@
+{
+  "model": "default",
+  "date": "2026-12-24",
+  "problems_file": "data/problems-m3.jsonl",
+  "total": 2,
+  "passed": 2,
+  "failed": 0,
+  "pass_rate": 1.0,
+  "failure_kinds": {
+    "parse": 0,
+    "schema": 0,
+    "network": 0
+  },
+  "items": [
+    {
+      "question": "解方程：2x + 3 = 11",
+      "ok": true,
+      "seconds": 2.1,
+      "title": "解一元一次方程",
+      "scene_count": 5,
+      "storyboard": {
+        "question_type": "equation",
+        "title": "解一元一次方程",
+        "scenes": [
+          {
+            "phase": "intro",
+            "effect": "write",
+            "speech": "我们先看题目：解方程 2x 加 3 等于 11。目标是把 x 求出来，让等号两边相等。",
+            "lines": [
+              "解方程：2x + 3 = 11",
+              "目标：求 x 的值"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第一步，方程两边同时减去 3，把常数项移到等号右边。左边 2x 加 3 减 3 只剩 2x，右边 11 减 3 等于 8，所以得到 2x 等于 8。",
+            "lines": [
+              "解方程：2x + 3 = 11",
+              "两边同时减 3：2x = 8"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第二步，方程两边同时除以 2，把 x 的系数化为一。8 除以 2 等于 4，所以 x 等于 4。",
+            "lines": [
+              "解方程：2x + 3 = 11",
+              "两边同时减 3：2x = 8",
+              "两边同时除以 2：x = 4"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "highlight",
+            "speech": "我们来检验一下。把 x 等于 4 代回原方程，左边是 2 乘 4 加 3，等于 11，正好等于右边的 11，说明这个解是正确的。",
+            "lines": [
+              "解方程：2x + 3 = 11",
+              "两边同时减 3：2x = 8",
+              "两边同时除以 2：x = 4",
+              "检验：2×4 + 3 = 11 ✓"
+            ],
+            "highlight": [
+              4
+            ],
+            "figure": null
+          },
+          {
+            "phase": "conclusion",
+            "effect": "write",
+            "speech": "所以，这个方程的解是 x 等于 4。",
+            "lines": [
+              "解方程：2x + 3 = 11",
+              "两边同时减 3：2x = 8",
+              "两边同时除以 2：x = 4",
+              "检验：2×4 + 3 = 11 ✓",
+              "解：x = 4"
+            ],
+            "highlight": [
+              5
+            ],
+            "figure": null
+          }
+        ]
+      }
+    },
+    {
+      "question": "解方程：3(x - 2) = 5 - x",
+      "ok": true,
+      "seconds": 5.6,
+      "title": "解一元一次方程",
+      "scene_count": 7,
+      "storyboard": {
+        "question_type": "equation",
+        "title": "解一元一次方程",
+        "scenes": [
+          {
+            "phase": "intro",
+            "effect": "write",
+            "speech": "我们来看这道方程：3 乘括号 x 减 2 括号，等于 5 减 x。目标是求出 x 的值。先去掉括号，再移项、合并同类项，就能解出它。",
+            "lines": [
+              "解方程：3(x - 2) = 5 - x",
+              "目标：求 x"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第一步，去括号。用 3 分别乘括号里的 x 和负 2，左边得到 3x 减 6，右边照写 5 减 x。",
+            "lines": [
+              "解方程：3(x - 2) = 5 - x",
+              "目标：求 x",
+              "去括号：3x - 6 = 5 - x"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第二步，移项。把右边的负 x 移到左边变成加 x，把左边的负 6 移到右边变成加 6，得到 3x 加 x 等于 5 加 6。",
+            "lines": [
+              "解方程：3(x - 2) = 5 - x",
+              "目标：求 x",
+              "去括号：3x - 6 = 5 - x",
+              "移项：3x + x = 5 + 6"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第三步，合并同类项。左边的 3x 加 x 等于 4x，右边的 5 加 6 等于 11，所以 4x 等于 11。",
+            "lines": [
+              "解方程：3(x - 2) = 5 - x",
+              "目标：求 x",
+              "去括号：3x - 6 = 5 - x",
+              "移项：3x + x = 5 + 6",
+              "合并同类项：4x = 11"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "write",
+            "speech": "第四步，把 x 的系数化为一。两边同时除以 4，解得 x 等于 4 分之 11。",
+            "lines": [
+              "解方程：3(x - 2) = 5 - x",
+              "目标：求 x",
+              "去括号：3x - 6 = 5 - x",
+              "移项：3x + x = 5 + 6",
+              "合并同类项：4x = 11",
+              "系数化为 1：x = 11/4"
+            ],
+            "highlight": [],
+            "figure": null
+          },
+          {
+            "phase": "step",
+            "effect": "highlight",
+            "speech": "我们来检验一下。把 x 等于 4 分之 11 代入左边，括号里是 4 分之 3，乘 3 等于 4 分之 9；右边 5 减 4 分之 11 也是 4 分之 9，两边相等，说明解是对的。",
+            "lines": [
+              "解方程：3(x - 2) = 5 - x",
+              "目标：求 x",
+              "去括号：3x - 6 = 5 - x",
+              "移项：3x + x = 5 + 6",
+              "合并同类项：4x = 11",
+              "系数化为 1：x = 11/4",
+              "检验：左边 3×(11/4 - 2) = 9/4",
+              "右边 5 - 11/4 = 9/4，相等 ✓"
+            ],
+            "highlight": [
+              7,
+              8
+            ],
+            "figure": null
+          },
+          {
+            "phase": "conclusion",
+            "effect": "write",
+            "speech": "所以，这个方程的解是 x 等于 4 分之 11。",
+            "lines": [
+              "解方程：3(x - 2) = 5 - x",
+              "目标：求 x",
+              "去括号：3x - 6 = 5 - x",
+              "移项：3x + x = 5 + 6",
+              "合并同类项：4x = 11",
+              "系数化为 1：x = 11/4",
+              "检验：左边 3×(11/4 - 2) = 9/4",
+              "解：x = 11/4"
+            ],
+            "highlight": [
+              8
+            ],
+            "figure": null
+          }
+        ]
+      }
+    }
+  ]
+}

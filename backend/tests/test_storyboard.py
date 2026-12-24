@@ -1,0 +1,183 @@
+"""分镜结构与校验测试。"""
+
+import pytest
+
+from app.video.storyboard import (
+    StoryboardError,
+    extract_json,
+    validate_storyboard,
+)
+
+
+def _base_storyboard(question_type: str = "equation", figure: dict | None = None) -> dict:
+    """一份合法的四段分镜；figure 非空时插进第二段（step）。"""
+    scenes = [
+        {
+            "phase": "intro",
+            "effect": "write",
+            "speech": "我们先看题目，解方程 2x + 3 = 11。",
+            "board": {"lines": ["解方程：2x + 3 = 11"]},
+        },
+        {
+            "phase": "step",
+            "effect": "write",
+            "speech": "两边同时减 3，得到 2x = 8。",
+            "board": {"lines": ["解方程：2x + 3 = 11", "两边减 3：2x = 8"]},
+        },
+        {
+            "phase": "step",
+            "effect": "highlight",
+            "speech": "两边同时除以 2，解得 x = 4。",
+            "board": {
+                "lines": ["解方程：2x + 3 = 11", "两边减 3：2x = 8", "两边除以 2：x = 4"],
+                "highlight": [3],
+            },
+        },
+        {
+            "phase": "conclusion",
+            "effect": "write",
+            "speech": "所以方程的解是 x = 4。",
+            "board": {"lines": ["解方程：2x + 3 = 11", "解：x = 4"]},
+        },
+    ]
+    if figure is not None:
+        scenes[1]["board"]["figure"] = figure
+    return {"question_type": question_type, "title": "一元一次方程", "scenes": scenes}
+
+
+def test_valid_storyboard_normalized():
+    result = validate_storyboard(_base_storyboard())
+    assert result["question_type"] == "equation"
+    assert [scene["phase"] for scene in result["scenes"]] == ["intro", "step", "step", "conclusion"]
+    # 规整：加粗记号剥掉、行号保留
+    assert result["scenes"][2]["highlight"] == [3]
+
+
+def test_valid_function_and_geometry():
+    graph = {"kind": "graph", "expr": "y=x²-2x-3", "points": [{"x": 1, "y": -4, "label": "顶点"}]}
+    result = validate_storyboard(_base_storyboard("function", graph))
+    assert result["scenes"][1]["figure"]["kind"] == "graph"
+    assert result["scenes"][1]["figure"]["points"][0]["label"] == "顶点"
+
+    shapes = {"kind": "shapes", "items": ["三角形ABC", "AB=5", "高AD"]}
+    result = validate_storyboard(_base_storyboard("geometry", shapes))
+    assert result["scenes"][1]["figure"]["kind"] == "shapes"
+
+
+def test_speech_reading_normalized():
+    """旁白里的分数确定转成「分母 分之 分子」，markdown 加粗剥掉。"""
+    storyboard = _base_storyboard()
+    storyboard["scenes"][0]["speech"] = "先看 **2/3**，再列式。"
+    result = validate_storyboard(storyboard)
+    assert "3 分之 2" in result["scenes"][0]["speech"]
+    assert "**" not in result["scenes"][0]["speech"]
+
+    # LaTeX 分数同样被读法转换收编，不算违规
+    storyboard["scenes"][0]["speech"] = "看到 \\frac{1}{2} 的时候。"
+    result = validate_storyboard(storyboard)
+    assert "2 分之 1" in result["scenes"][0]["speech"]
+
+
+def test_latex_residue_rejected():
+    storyboard = _base_storyboard()
+    storyboard["scenes"][0]["speech"] = "看到 \\sqrt{2} 的时候。"
+    storyboard["scenes"][1]["board"]["lines"] = ["\\sqrt{2} 代入", "x = 8"]
+    storyboard["title"] = "带 \\pi 的题"
+    with pytest.raises(StoryboardError) as excinfo:
+        validate_storyboard(storyboard)
+    message = str(excinfo.value)
+    assert "段1" in message and "sqrt" in message
+    assert "段2" in message and "sqrt" in message
+    assert "title" in message and "pi" in message
+
+
+def test_limits_rejected():
+    storyboard = _base_storyboard()
+    storyboard["title"] = "一" * 17
+    storyboard["scenes"][0]["speech"] = "长" * 141
+    storyboard["scenes"][1]["board"]["lines"] = [f"行{i}" for i in range(1, 10)]
+    with pytest.raises(StoryboardError) as excinfo:
+        validate_storyboard(storyboard)
+    message = str(excinfo.value)
+    assert "title 超过" in message
+    assert "speech 超过" in message
+    assert "超过 8 行" in message
+
+
+def test_scene_count_and_phase_structure():
+    with pytest.raises(StoryboardError) as excinfo:
+        validate_storyboard({"question_type": "equation", "title": "t", "scenes": []})
+    assert "scenes" in str(excinfo.value)
+
+    storyboard = _base_storyboard()
+    storyboard["scenes"][0]["phase"] = "step"
+    storyboard["scenes"][-1]["phase"] = "step"
+    storyboard["scenes"][1]["phase"] = "intro"
+    with pytest.raises(StoryboardError) as excinfo:
+        validate_storyboard(storyboard)
+    message = str(excinfo.value)
+    assert "段1" in message and "intro" in message
+    assert "段2" in message
+    assert "段4" in message and "conclusion" in message
+
+
+def test_type_figure_consistency():
+    equation = _base_storyboard("equation", {"kind": "graph", "expr": "y=2x", "points": []})
+    with pytest.raises(StoryboardError) as excinfo:
+        validate_storyboard(equation)
+    assert "equation 题不允许带 figure" in str(excinfo.value)
+
+    plain = _base_storyboard("function")
+    with pytest.raises(StoryboardError) as excinfo:
+        validate_storyboard(plain)
+    assert "function 题至少" in str(excinfo.value)
+
+    plain = _base_storyboard("geometry")
+    with pytest.raises(StoryboardError) as excinfo:
+        validate_storyboard(plain)
+    assert "geometry 题至少" in str(excinfo.value)
+
+
+def test_figure_outside_board_accepted():
+    """figure 写在 board 外面（与 board 平级）时同样采用：位置不影响内容。"""
+    shapes = {"kind": "shapes", "items": ["三角形ABC"]}
+    storyboard = _base_storyboard("geometry")
+    for scene in storyboard["scenes"][1:]:
+        scene["figure"] = dict(shapes)
+    result = validate_storyboard(storyboard)
+    assert result["scenes"][1]["figure"] == shapes
+
+    # 两处都写了以 board 里的为准
+    storyboard["scenes"][1]["board"]["figure"] = {"kind": "shapes", "items": ["高AD"]}
+    assert validate_storyboard(storyboard)["scenes"][1]["figure"]["items"] == ["高AD"]
+
+    # equation 题写在 board 外面的 figure 同样算违规
+    equation = _base_storyboard("equation")
+    equation["scenes"][1]["figure"] = dict(shapes)
+    with pytest.raises(StoryboardError) as excinfo:
+        validate_storyboard(equation)
+    assert "equation 题不允许带 figure" in str(excinfo.value)
+
+
+def test_highlight_rules():
+    storyboard = _base_storyboard()
+    storyboard["scenes"][2]["board"]["highlight"] = [9]
+    with pytest.raises(StoryboardError) as excinfo:
+        validate_storyboard(storyboard)
+    assert "越界" in str(excinfo.value)
+
+    storyboard = _base_storyboard()
+    storyboard["scenes"][2]["effect"] = "highlight"
+    del storyboard["scenes"][2]["board"]["highlight"]
+    with pytest.raises(StoryboardError) as excinfo:
+        validate_storyboard(storyboard)
+    assert "effect=highlight" in str(excinfo.value)
+
+
+def test_extract_json_variants():
+    raw = '{"question_type": "equation", "title": "t", "scenes": []}'
+    assert extract_json(raw) == extract_json(f"```json\n{raw}\n```") == extract_json(f"结果如下：\n{raw}\n以上")
+    with pytest.raises(StoryboardError):
+        extract_json("这不是 JSON")
+    with pytest.raises(StoryboardError):
+        extract_json("[1, 2, 3]")

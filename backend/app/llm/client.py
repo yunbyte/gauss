@@ -2,9 +2,9 @@
 
 所有提供商都经 OpenAI 兼容接口访问，切换模型只改配置，不改代码。
 接口风格有 chat 与 responses 两种（见 config.py 的说明），取客户端
-用 get_client，取风格与附加参数用 route_options，两者都按别名解析。
-流式与工具调用的增量聚合在 agent.loop 内部完成，这里只负责按
-配置构造客户端。
+用 get_client，取风格与附加参数用 route_options，取真实模型名用
+model_name，都按别名解析。流式与工具调用的增量聚合在 agent.loop
+内部完成，这里只负责按配置构造客户端。
 """
 
 from __future__ import annotations
@@ -37,3 +37,14 @@ def get_client(alias: str | None = None) -> tuple[AsyncOpenAI, str]:
 def route_options(alias: str | None = None) -> tuple[str, dict]:
     """按模型别名返回 (接口风格, 附加请求参数)。"""
     return settings.route(alias)
+
+
+def model_name(alias: str | None = None) -> str:
+    """按模型别名返回真实模型名，不构造客户端，也不校验密钥。
+
+    题库按键在取客户端之前就要用到模型名，命中时全程不需要密钥。
+    别名未在配置中定义时原样返回，报错留给随后的 get_client。
+    """
+    name = alias or settings.default_model
+    entry = settings.models.get(name)
+    return entry.model if entry else name

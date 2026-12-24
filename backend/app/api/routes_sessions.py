@@ -30,8 +30,8 @@ async def list_sessions() -> dict:
 async def get_session(session_id: str) -> dict:
     """会话详情与全部消息。
 
-    解答消息附带刷新恢复所需的多版本状态：全部语音版本与全部动画
-    任务（含状态与成片地址），前端据此还原生成进度与历史版本。
+    解答消息附带刷新恢复所需的讲题视频任务（含状态与成片地址），
+    前端据此还原生成进度。
     """
     sessions = {item["id"]: item for item in db.list_sessions()}
     if session_id not in sessions:
@@ -47,23 +47,20 @@ async def get_session(session_id: str) -> dict:
             "created_at": row.created_at,
         }
         if row.role == "assistant":
-            item["speeches"] = [
-                {**v, "url": f"/api/media/{v['path']}"}
-                for v in db.list_speeches(row.id)
-            ]
-            tasks = []
-            for task in db.get_tasks_for_message(row.id):
-                if task["video_path"]:
-                    task["video_url"] = f"/api/media/{task['video_path']}"
-                tasks.append(task)
-            item["tasks"] = tasks
+            videos = []
+            for video in db.get_videos_for_message(row.id):
+                video.pop("storyboard", None)  # 大对象，前端不需要
+                if video["video_path"]:
+                    video["video_url"] = f"/api/media/{video['video_path']}"
+                videos.append(video)
+            item["videos"] = videos
         messages.append(item)
     return {**sessions[session_id], "messages": messages}
 
 
 @router.delete("/sessions/{session_id}")
 async def delete_session(session_id: str) -> dict:
-    """删除会话及全部关联数据：消息、图片、语音与动画文件一并清理。"""
+    """删除会话及全部关联数据：消息、图片与讲题视频成片一并清理。"""
     sessions = {item["id"]: item for item in db.list_sessions()}
     if session_id not in sessions:
         raise HTTPException(status_code=404, detail="会话不存在")

@@ -5,12 +5,11 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api.routes_anim import router as anim_router
 from app.api.routes_kb import router as kb_router
 from app.api.routes_ocr import router as ocr_router
 from app.api.routes_sessions import router as sessions_router
 from app.api.routes_solve import router as solve_router
-from app.api.routes_speech import router as speech_router
+from app.api.routes_video import router as video_router
 from app.config import settings
 from app.ocr import engine as ocr_engine
 from app.store import db
@@ -20,7 +19,7 @@ from app.tts import engine as tts_engine
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     """启动时清账遗留任务，并在后台预热 OCR 与 TTS 模型。"""
-    db.mark_interrupted_tasks()
+    db.mark_interrupted_videos()
     db.mark_interrupted_kb_documents()
 
     async def warm_engines():
@@ -40,8 +39,7 @@ app = FastAPI(title="gauss", lifespan=lifespan)
 app.include_router(ocr_router)
 app.include_router(sessions_router)
 app.include_router(solve_router)
-app.include_router(speech_router)
-app.include_router(anim_router)
+app.include_router(video_router)
 app.include_router(kb_router)
 
 

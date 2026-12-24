@@ -16,15 +16,7 @@ export interface SessionInfo {
   updated_at: string
 }
 
-// 历史消息（服务端存储形态）；解答消息附带的语音与动画是多版本列表
-export interface SpeechVersion {
-  id: number
-  message_id: number
-  path: string
-  created_at: string
-  url: string
-}
-
+// 历史消息（服务端存储形态）；解答消息附带的讲题视频任务供刷新恢复
 export interface MessageInfo {
   id: number
   role: 'user' | 'assistant'
@@ -32,8 +24,7 @@ export interface MessageInfo {
   image_url: string
   model: string
   created_at: string
-  speeches?: SpeechVersion[]
-  tasks?: AnimTask[]
+  videos?: VideoTask[]
 }
 
 // SSE 事件类型，与后端 solve 路由的事件约定一致
@@ -132,59 +123,42 @@ function parseEventBlock(block: string): SolveEvent | null {
   return { event: name, data: JSON.parse(dataLines.join('\n')) } as SolveEvent
 }
 
-// 生成讲解语音（幂等：已有版本直接返回），返回该消息的语音版本
-export async function requestSpeech(messageId: number): Promise<{ versions: SpeechVersion[] }> {
-  const resp = await fetch(`/api/messages/${messageId}/speech`, { method: 'POST' })
-  if (!resp.ok) {
-    const detail = await resp.json().catch(() => null)
-    throw new Error(detail?.detail ?? `语音生成失败：HTTP ${resp.status}`)
-  }
-  return resp.json()
-}
-
-// 动画渲染任务
-export interface AnimTask {
+// 讲题视频任务：语音与动画统一的讲解产物，stage 字段透出当前卡点
+// （storyboard 分镜 / audio 配音 / render 渲染 / fallback 保底 / subtitle 字幕）
+export interface VideoTask {
   id: number
-  status: 'pending' | 'rendering' | 'success' | 'failed'
+  message_id: number
+  status: 'pending' | 'running' | 'success' | 'failed'
+  stage: string
   attempt: number
   error: string
   video_path: string
   video_url?: string
 }
 
-// 为解答创建一次全新的动画渲染任务，返回任务 ID，进度经 fetchTask 轮询
-export async function requestAnimation(messageId: number): Promise<{ task_id: number }> {
-  const resp = await fetch(`/api/messages/${messageId}/animation`, { method: 'POST' })
+// 创建讲题视频任务（幂等：已有成功成片或进行中任务时直接返回既有任务）
+export async function requestVideo(messageId: number): Promise<VideoTask> {
+  const resp = await fetch(`/api/messages/${messageId}/video`, { method: 'POST' })
   if (!resp.ok) {
     const detail = await resp.json().catch(() => null)
-    throw new Error(detail?.detail ?? `创建动画任务失败：HTTP ${resp.status}`)
+    throw new Error(detail?.detail ?? `创建视频任务失败：HTTP ${resp.status}`)
   }
   return resp.json()
 }
 
-export async function fetchTask(taskId: number): Promise<AnimTask> {
-  const resp = await fetch(`/api/tasks/${taskId}`)
+export async function fetchVideo(videoId: number): Promise<VideoTask> {
+  const resp = await fetch(`/api/videos/${videoId}`)
   if (!resp.ok) {
     const detail = await resp.json().catch(() => null)
-    throw new Error(detail?.detail ?? `查询任务失败：HTTP ${resp.status}`)
+    throw new Error(detail?.detail ?? `查询视频任务失败：HTTP ${resp.status}`)
   }
   return resp.json()
 }
 
-// 某条解答消息最近一次动画任务（刷新后恢复进度用）
-export async function fetchLatestTask(messageId: number): Promise<AnimTask> {
-  const resp = await fetch(`/api/messages/${messageId}/tasks/latest`)
-  if (!resp.ok) {
-    const detail = await resp.json().catch(() => null)
-    throw new Error(detail?.detail ?? `查询任务失败：HTTP ${resp.status}`)
-  }
-  return resp.json()
-}
-
-// 删除一次动画任务及其成片
-export async function deleteTask(taskId: number): Promise<void> {
-  const resp = await fetch(`/api/tasks/${taskId}`, { method: 'DELETE' })
-  if (!resp.ok) throw new Error(`删除动画失败：HTTP ${resp.status}`)
+// 删除讲题视频任务及其成片
+export async function deleteVideo(videoId: number): Promise<void> {
+  const resp = await fetch(`/api/videos/${videoId}`, { method: 'DELETE' })
+  if (!resp.ok) throw new Error(`删除视频失败：HTTP ${resp.status}`)
 }
 
 // 删除会话及其全部关联数据

@@ -2,14 +2,14 @@
 
 基于多模态大模型与 OCR 的中学数学题解答智能体系统。
 
-用户通过聊天窗口输入文字、图片或屏幕截图提交中学数学题，系统先用 OCR 把图片中的文字与公式转成 Markdown 与 LaTeX，再连同原图一起交给多模态大模型，在工具调用与答案自检循环中完成求解，输出解题思路、步骤与答案，并支持生成语音讲解与 Manim 动画视频。
+用户通过聊天窗口输入文字、图片或屏幕截图提交中学数学题，系统先用 OCR 把图片中的文字与公式转成 Markdown 与 LaTeX，再连同原图一起交给多模态大模型，在工具调用与答案自检循环中完成求解，输出解题思路、步骤与答案，并支持一键生成带语音与字幕的讲题视频。
 
 ## 目录结构
 
 - `backend/`：后端服务，Python 3.12 + FastAPI
 - `frontend/`：前端应用，Vue 3 + TypeScript + Vite
 - `docs/`：项目文档
-- `data/samples/`：测试样例图片
+- `data/samples/`：测试样例图片与中考试卷样例（`papers/` 下 9 套试卷及答案，来源见该目录 README）
 - `data/media/`、`data/db/`：运行时生成的媒体文件与数据库，不入库
 
 ## 开发启动
@@ -50,6 +50,5 @@ deploy/config.toml 定义默认模型、模型别名与各提供商 base_url；�
 
 - 对话按会话组织：侧栏切换历史会话，刷新页面自动恢复最近会话；数据在 data/db/，消息图片与讲解音频在 data/media/（均不入库）
 - 解题智能体挂载三个 SymPy 工具（计算器、方程求解、回代验算），数值计算与解的验算经工具完成，调用轨迹在气泡内可见
-- 解答支持语音讲解：气泡内「朗读讲解」生成音频并就地播放，公式转中文读法；引擎为 MeloTTS 中文模型（CPU 合成），包体在 backend/vendor/MeloTTS（裁剪说明见其 PATCHES.md）
-- 解答支持生成讲解动画：LLM 按 Manim 代码约束生成脚本，服务端沙箱渲染 MP4（854×480@15fps），失败自动回炉重试；依赖系统 ffmpeg 与 LaTeX 之外的绘图链（本机无 LaTeX，动画公式走 Text + Unicode）
+- 解答支持一键生成讲题视频：分镜（旁白/板书/图形三层）→ 逐段 MeloTTS 配音（实测时长即音频时钟）→ Manim 固定模板渲染 → 字幕烧录 → ffmpeg 嵌音合成（854×480@15fps）；模板失败自动降级幻灯片保底，永远出片；依赖系统 ffmpeg 与中文字体
 - 正确率评测在 backend/ 目录执行 `uv run python -m scripts.eval_accuracy -c <模型别名>`，题目集为 data/problems-m3.jsonl，报告落 data/experiments/

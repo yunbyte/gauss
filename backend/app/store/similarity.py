@@ -1,6 +1,7 @@
 """题库复用的键推导与词面相似度。
 
-精确层用规范化题目文本加图片哈希做键；相似层用字符二元组余弦——
+精确层用规范化题目文本、图片哈希与模型名做键，各模型的解答各存各的；
+相似层用字符二元组余弦——
 中学题目文本短、符号多，词面特征已经够分「同题/近题/新题」，
 不引入向量模型，接口留好后续可换语义向量。
 """
@@ -17,9 +18,12 @@ def normalize_question(text: str) -> str:
     return re.sub(r"\s+", "", text)
 
 
-def question_key(text: str, image_hash: str = "") -> str:
-    """精确层缓存键：归一文本 + 可选图片哈希联合 sha256。"""
-    payload = normalize_question(text) + "|" + image_hash
+def question_key(text: str, image_hash: str, model: str) -> str:
+    """精确层缓存键：归一文本、可选图片哈希与模型名联合 sha256。
+
+    模型名进键之后，换模型提问不会重放另一个模型生成的解答。
+    """
+    payload = normalize_question(text) + "|" + image_hash + "|" + model
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 

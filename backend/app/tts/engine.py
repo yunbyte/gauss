@@ -1,6 +1,6 @@
 """语音合成引擎：讲题视频的逐段配音。
 
-MeloTTS 中文模型，推理设备跟随 [speech] 配置（auto 由模型自选，有
+MeloTTS 中文模型，推理设备跟随 [local_models.speech] 配置（auto 由模型自选，有
 CUDA 用 GPU，否则回落 CPU）；懒加载并钉在单线程执行器上（与 OCR
 同款模式，模型加载与推理都不允许跨线程并发）。调用方接口是
 synthesize_one：一段旁白合成一个 wav，返回实测时长（秒）。旁白送
@@ -51,7 +51,7 @@ _MODEL = None
 def _get_model():
     """懒加载 MeloTTS 中文模型。首次调用触发 HuggingFace 模型下载。
 
-    设备跟随 config.toml 的 [speech] device：auto 由 MeloTTS 自选(有
+    设备跟随 config.toml 的 [local_models.speech] device：auto 由 MeloTTS 自选(有
     CUDA 用 GPU，无 GPU 回落 CPU)；gpu 显式指定，CUDA 不可用时报错
     不降级；cpu 固定 CPU。torch 无显存池参数，无需上限配置。
     """
@@ -67,7 +67,7 @@ def _get_model():
                 assert torch.cuda.is_available()
             except Exception as exc:
                 raise RuntimeError(
-                    "[speech] 显式 gpu 但 CUDA 不可用，不降级，请调整 [speech] 配置"
+                    "[local_models.speech] 显式 gpu 但 CUDA 不可用，不降级，请调整该配置"
                 ) from exc
             melo_device = "cuda:0"
         elif device == "cpu":

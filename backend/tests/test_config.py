@@ -25,7 +25,7 @@ base_url = "https://p1.example/v1"
 base_url = "https://p2.example/v1"
 use_proxy = true
 
-[ocr]
+[local_models.ocr]
 table_recognition = true
 """,
         encoding="utf-8",
@@ -56,7 +56,7 @@ def test_secrets_merge_and_env_override(tmp_path, monkeypatch):
     # 代理地址来自 secrets.json，use_proxy 标记只在打了标记的提供商上生效
     assert settings.proxy_url == "http://proxy.example:7890"
     assert (settings.providers["p1"].use_proxy, settings.providers["p2"].use_proxy) == (False, True)
-    # OCR 表格开关与设备策略来自 [ocr] 节;池上限缺省取表格开的最低值
+    # OCR 表格开关与设备策略来自 [local_models.ocr] 节;池上限缺省取表格开的最低值
     assert (settings.ocr_device, settings.ocr_table_recognition) == ("auto", True)
     assert settings.ocr_gpu_memory_limit_mb == 10000
     assert settings.ocr_config_error is None
@@ -74,34 +74,36 @@ def test_ocr_speech_device_validation(tmp_path):
     _write_config(tmp_path / "bad.toml")
     (tmp_path / "bad.toml").write_text(
         (tmp_path / "bad.toml").read_text(encoding="utf-8").replace(
-            '[ocr]\ntable_recognition = true',
-            '[ocr]\ndevice = "gpu"\ntable_recognition = true\ngpu_memory_limit_mb = 3000',
+            '[local_models.ocr]\ntable_recognition = true',
+            '[local_models.ocr]\ndevice = "gpu"\ntable_recognition = true\ngpu_memory_limit_mb = 3000',
         ).replace(
             '[providers.p1]\nbase_url = "https://p1.example/v1"',
-            '[providers.p1]\nbase_url = "https://p1.example/v1"\n\n[speech]\ndevice = "cuda"',
+            '[providers.p1]\nbase_url = "https://p1.example/v1"'
+            '\n\n[local_models.speech]\ndevice = "cuda"',
         ),
         encoding="utf-8",
     )
     bad = Settings(tmp_path / "bad.toml", tmp_path / "missing-secrets.json")
     assert "gpu_memory_limit_mb" in bad.ocr_config_error and "最低值" in bad.ocr_config_error
     assert "device" in bad.speech_config_error
-    # [kb] 未配置时默认 auto，取值错误同样记入 kb_config_error
-    assert bad.kb_device == "auto" and bad.kb_config_error is None
+    # [local_models.knowledge] 未配置时默认 auto，取值错误同样记入 knowledge_config_error
+    assert bad.knowledge_device == "auto" and bad.knowledge_config_error is None
     (tmp_path / "bad.toml").write_text(
         (tmp_path / "bad.toml").read_text(encoding="utf-8").replace(
-            '[speech]\ndevice = "cuda"',
-            '[speech]\ndevice = "cuda"\n\n[kb]\ndevice = "npu"',
+            '[local_models.speech]\ndevice = "cuda"',
+            '[local_models.speech]\ndevice = "cuda"\n\n[local_models.knowledge]\ndevice = "npu"',
         ),
         encoding="utf-8",
     )
     bad_kb = Settings(tmp_path / "bad.toml", tmp_path / "missing-secrets.json")
-    assert "device" in bad_kb.kb_config_error and "[kb]" in bad_kb.kb_config_error
+    assert "device" in bad_kb.knowledge_config_error
+    assert "[local_models.knowledge]" in bad_kb.knowledge_config_error
 
     _write_config(tmp_path / "cpu.toml")
     (tmp_path / "cpu.toml").write_text(
         (tmp_path / "cpu.toml").read_text(encoding="utf-8").replace(
-            '[ocr]\ntable_recognition = true',
-            '[ocr]\ndevice = "cpu"\ntable_recognition = true\ngpu_memory_limit_mb = 100',
+            '[local_models.ocr]\ntable_recognition = true',
+            '[local_models.ocr]\ndevice = "cpu"\ntable_recognition = true\ngpu_memory_limit_mb = 100',
         ),
         encoding="utf-8",
     )

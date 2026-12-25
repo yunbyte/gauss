@@ -68,8 +68,13 @@ def _require_status(doc: dict, *statuses: str) -> None:
 async def upload_document(
     file: UploadFile = File(...),
     pages: str = Form(""),
+    doc_kind: str = Form(""),
 ) -> dict:
-    """上传知识文档：登记后交给后台解析，完成后进入待核对状态。"""
+    """上传知识文档：登记后交给后台解析，完成后进入待核对状态。
+
+    doc_kind 可由用户指定（paper/answer/notes），留空按文件名自动判断；
+    类型决定切块方式，核对界面里仍可修改。
+    """
     data = await file.read()
     if len(data) > _MAX_BYTES:
         raise HTTPException(status_code=400, detail="文件超过 20MB 上限")
@@ -83,9 +88,12 @@ async def upload_document(
     _KB_DIR.mkdir(parents=True, exist_ok=True)
     (_KB_DIR / f"{doc_id}{ext}").write_bytes(data)
     filename = file.filename or f"doc{ext}"
-    db.add_kb_document(doc_id, filename, ext.lstrip("."), len(data), service.guess_doc_kind(filename))
+    kind = doc_kind.strip() or service.guess_doc_kind(filename)
+    if kind not in (service.KIND_PAPER, service.KIND_ANSWER, service.KIND_NOTES):
+        raise HTTPException(status_code=400, detail="文档类型无效，应为 paper/answer/notes 或留空自动判断")
+    db.add_kb_document(doc_id, filename, ext.lstrip("."), len(data), kind)
     asyncio.create_task(service.ingest(doc_id, filename, data, page_range))
-    return {"id": doc_id, "status": "pending"}
+    return {"id": doc_id, "status": "pending", "doc_kind": kind}
 
 
 @router.get("/documents")

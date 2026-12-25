@@ -105,7 +105,7 @@ def _plan_mode() -> tuple[str, bool]:
     if device == "gpu":
         raise EngineInitError(
             f"GPU 空闲显存 {free:.1f} GB 不足：表格识别{'开' if table else '关'}"
-            f"需要 {need} GB。显式 gpu 模式不降级，请释放显存或调整 [ocr] 配置"
+            f"需要 {need} GB。显式 gpu 模式不降级，请释放显存或调整 [local_models.ocr] 配置"
         )
     print(f"[ocr] auto 探测空闲显存 {free:.1f} GB 低于 {need} GB，回落 CPU", flush=True)
     return "cpu", table
@@ -115,7 +115,7 @@ def _get_engine():
     """懒加载引擎。首次调用会加载模型，之后复用同一实例。
 
     文档方向分类、弯曲矫正与印章识别和中学数学题无关，固定关闭；
-    表格识别与设备由 config.toml 的 [ocr] 节决定，语义见 _plan_mode。
+    表格识别与设备由 config.toml 的 [local_models.ocr] 节决定，语义见 _plan_mode。
     paddle 的显存池上限经环境变量注入，须在首次 GPU 分配前设置，
     值来自配置文件，服务单元不再单独设置。
     """
@@ -146,7 +146,7 @@ def _get_engine():
                     raise EngineInitError(
                         f"OCR 模型加载显存不足(表格识别{'开' if table else '关'}，"
                         f"池上限 {settings.ocr_gpu_memory_limit_mb} MB)。"
-                        "显式 gpu 模式不降级，请调整 [ocr] 配置或释放显存"
+                        "显式 gpu 模式不降级，请调整 [local_models.ocr] 配置或释放显存"
                     ) from exc
                 _AUTO_CPU_STICKY = True
                 _release_gpu_cache()

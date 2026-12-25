@@ -121,11 +121,38 @@ def test_scene_count_and_phase_structure():
     assert "段4" in message and "conclusion" in message
 
 
+def test_three_scene_simple_storyboard_allowed():
+    """很简单直观的题允许 3 段最简分镜。"""
+    storyboard = {
+        "question_type": "equation",
+        "title": "一元一次方程",
+        "scenes": [
+            {"phase": "intro", "effect": "write", "speech": "解方程 2x+3=11。", "board": {"lines": ["解方程：2x+3=11"]}},
+            {"phase": "step", "effect": "write", "speech": "移项得 2x=8，解得 x=4。", "board": {"lines": ["解方程：2x+3=11", "解：x=4"]}},
+            {"phase": "conclusion", "effect": "write", "speech": "答案是 x=4。", "board": {"lines": ["解：x=4"]}},
+        ],
+    }
+    result = validate_storyboard(storyboard)
+    assert [scene["phase"] for scene in result["scenes"]] == ["intro", "step", "conclusion"]
+
+
+def test_total_speech_cap():
+    """全片旁白超过 270 字打回精简（约 60 秒成片上限）。"""
+    storyboard = _base_storyboard()
+    long_speech = "这是一段用来撑字数的旁白，" * 12  # 156 字
+    for scene in storyboard["scenes"]:
+        scene["speech"] = long_speech
+    with pytest.raises(StoryboardError) as excinfo:
+        validate_storyboard(storyboard)
+    message = str(excinfo.value)
+    assert "300" in message and "精简" in message
+
+
 def test_type_figure_consistency():
     equation = _base_storyboard("equation", {"kind": "graph", "expr": "y=2x", "points": []})
     with pytest.raises(StoryboardError) as excinfo:
         validate_storyboard(equation)
-    assert "equation 题不允许带 figure" in str(excinfo.value)
+    assert "只能是 numberline" in str(excinfo.value)
 
     plain = _base_storyboard("function")
     with pytest.raises(StoryboardError) as excinfo:
@@ -136,6 +163,82 @@ def test_type_figure_consistency():
     with pytest.raises(StoryboardError) as excinfo:
         validate_storyboard(plain)
     assert "geometry 题至少" in str(excinfo.value)
+
+    plain = _base_storyboard("stats")
+    with pytest.raises(StoryboardError) as excinfo:
+        validate_storyboard(plain)
+    assert "stats 题至少" in str(excinfo.value)
+
+
+def test_equation_numberline_allowed_and_stats_pie():
+    """equation 允许数轴解集；stats 带扇形图通过。"""
+    storyboard = _base_storyboard(
+        "equation",
+        {"kind": "numberline", "intervals": [{"from": 4, "to": "∞", "from_open": True}]},
+    )
+    result = validate_storyboard(storyboard)
+    assert result["scenes"][1]["figure"]["intervals"][0]["from"] == 4
+
+    scenes = _base_storyboard("stats")["scenes"]
+    scenes[1]["board"]["figure"] = {"kind": "pie", "labels": ["甲", "乙"], "values": [3, 2]}
+    result = validate_storyboard({"question_type": "stats", "title": "支出占比", "scenes": scenes})
+    assert result["scenes"][1]["figure"]["kind"] == "pie"
+
+
+def test_graph_curves_and_point_on_curve():
+    """graph 多曲线形态；关键点不在曲线上报错进修复清单。"""
+    storyboard = _base_storyboard(
+        "function",
+        {
+            "kind": "graph",
+            "curves": [{"expr": "y=x²-4x+3"}, {"expr": "y=-x+1"}],
+            "points": [{"x": 2, "y": -1, "label": "顶点"}],
+            "range": [-6, 6],
+        },
+    )
+    result = validate_storyboard(storyboard)
+    figure = result["scenes"][1]["figure"]
+    assert [c["expr"] for c in figure["curves"]] == ["y=x²-4x+3", "y=-x+1"]
+    assert figure["range"] == [-6.0, 6.0]
+
+    # 旧版单 expr 形态归一为 curves
+    legacy = _base_storyboard("function", {"kind": "graph", "expr": "y=2x", "points": []})
+    legacy_result = validate_storyboard(legacy)
+    assert legacy_result["scenes"][1]["figure"]["curves"] == [{"expr": "y=2x"}]
+
+    # 点不在曲线上（y=x² 在 x=1 处 y=1，给 y=5）
+    off_curve = _base_storyboard(
+        "function",
+        {"kind": "graph", "curves": [{"expr": "y=x²"}], "points": [{"x": 1, "y": 5, "label": "交点"}]},
+    )
+    with pytest.raises(StoryboardError) as excinfo:
+        validate_storyboard(off_curve)
+    assert "不在曲线上" in str(excinfo.value)
+
+
+def test_numberline_and_stats_validation_rejects():
+    bad = [
+        ("数轴 from>=to", "equation",
+         {"kind": "numberline", "intervals": [{"from": 3, "to": 1}]}, "须小于 to"),
+        ("数轴 from 正无穷", "equation",
+         {"kind": "numberline", "intervals": [{"from": "∞", "to": 2}]}, "from 须是数字"),
+        ("条形负值", "stats",
+         {"kind": "bar", "categories": ["甲"], "values": [-1]}, "不能为负"),
+        ("扇形全零", "stats",
+         {"kind": "pie", "labels": ["甲", "乙"], "values": [0, 0]}, "不能全为零"),
+        ("折线长度不齐", "stats",
+         {"kind": "line", "xlabels": ["一", "二", "三"], "series": [{"values": [1, 2]}]}, "长度不一致"),
+        ("function 带条形图", "function",
+         {"kind": "bar", "categories": ["甲"], "values": [1]}, "只能是 graph"),
+    ]
+    for name, question_type, figure, expected in bad:
+        storyboard = _base_storyboard(question_type, figure)
+        if question_type == "function":
+            # function 还须有至少一段 graph，先给第三段补上再让第二段犯错
+            storyboard["scenes"][2]["board"]["figure"] = {"kind": "graph", "curves": [{"expr": "y=x"}]}
+        with pytest.raises(StoryboardError) as excinfo:
+            validate_storyboard(storyboard)
+        assert expected in str(excinfo.value), name
 
 
 def test_figure_outside_board_accepted():
@@ -151,12 +254,12 @@ def test_figure_outside_board_accepted():
     storyboard["scenes"][1]["board"]["figure"] = {"kind": "shapes", "items": ["高AD"]}
     assert validate_storyboard(storyboard)["scenes"][1]["figure"]["items"] == ["高AD"]
 
-    # equation 题写在 board 外面的 figure 同样算违规
+    # equation 题写在 board 外面的 graph 同样按题型矩阵拒绝
     equation = _base_storyboard("equation")
-    equation["scenes"][1]["figure"] = dict(shapes)
+    equation["scenes"][1]["figure"] = {"kind": "graph", "expr": "y=2x", "points": []}
     with pytest.raises(StoryboardError) as excinfo:
         validate_storyboard(equation)
-    assert "equation 题不允许带 figure" in str(excinfo.value)
+    assert "只能是 numberline" in str(excinfo.value)
 
 
 def test_highlight_rules():

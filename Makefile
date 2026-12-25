@@ -56,7 +56,7 @@ deploy-sync: build
 	  --exclude __pycache__ --exclude "*.pyc" \
 	  backend/ $(SERVER):$(APP_DIR)/backend/
 	rsync -az --delete frontend/dist/ $(SERVER):$(APP_DIR)/dist/
-	rsync -az deploy/config.toml $(SERVER):$(APP_DIR)/config/config.toml
+	rsync -az --ignore-existing deploy/config.toml $(SERVER):$(APP_DIR)/config/config.toml
 	rsync -az deploy/secrets.json $(SERVER):$(APP_DIR)/config/secrets.json
 	ssh $(SERVER) "chmod 600 $(APP_DIR)/config/secrets.json"
 

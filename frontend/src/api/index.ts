@@ -219,10 +219,11 @@ export interface KbReview {
   chunks: KbChunk[]
 }
 
-export async function uploadKbDocument(file: File, pages = ''): Promise<KbDocument> {
+export async function uploadKbDocument(file: File, pages = '', docKind = ''): Promise<KbDocument> {
   const form = new FormData()
   form.append('file', file)
   if (pages) form.append('pages', pages)
+  if (docKind) form.append('doc_kind', docKind)
   const resp = await fetch('/api/kb/documents', { method: 'POST', body: form })
   if (!resp.ok) {
     const detail = await resp.json().catch(() => null)

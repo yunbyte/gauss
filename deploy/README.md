@@ -43,7 +43,7 @@
 - **启动**=没有单独的模型进程。`gauss.service` 拉起 uvicorn 后端进程后，
   后端在启动预热阶段把三组权重加载进本进程内存常驻（嵌入模型排在
   OCR 与语音之后），此后每次请求直接在进程内推理(各经单线程执行器
-  串行执行)。嵌入模型的设备由 `config.toml` 的 `[kb] device` 决定：
+  串行执行)。嵌入模型的设备由 `config.toml` 的 `[local_models.knowledge] device` 决定：
   auto=加载时探测空闲显存，够就走 GPU、不足回落 CPU；显存紧张的
   机器可设为 `cpu`（检索单次查询只差十几毫秒）
 - **大模型(解题用)**不在本机，走 OpenAI/GLM/通义的云端 API，服务器上
@@ -72,12 +72,16 @@ make deploy-models
 开发机上一条命令完成「构建前端 + 同步运行文件 + 重启服务」：
 
 ```bash
-make deploy-sync        # 构建前端并同步后端代码、dist、config/(配置与密钥)
+make deploy-sync        # 构建前端并同步后端代码、dist、config/(密钥)
 make deploy-restart     # 重启服务(需要交互输入 sudo 密码)
 ```
 
-同步内容只包含运行所需文件（后端代码、前端产物、配置、密钥），
+同步内容只包含运行所需文件（后端代码、前端产物、密钥），
 开发文件（文档、测试、脚本、部署配置）不进入服务器部署目录。
+config.toml 属于「首装模板」：deploy-sync 只在服务器上没有它时才
+同步（--ignore-existing），此后的真实环境数值直接在服务器上维护，
+不会被发布覆盖；新版本引入新配置节时，代码均以默认值兜底，需要
+调整时手动合并进服务器的 config.toml。
 
 ## 服务安装(仅首次)
 
@@ -158,7 +162,7 @@ sudo systemctl restart gauss.service
 注意三点。其一,服务单元 ExecStart 带 `--no-sync`,启动时不回写环境,
 否则 uv 会按 lock 把覆盖安装的 GPU 构建清回 CPU 版;回退 CPU 重新执行
 `uv sync --frozen` 即可。其二,设备与显存策略集中在 `deploy/config.toml`
-的 `[ocr]`/`[speech]` 节:`device` 支持 auto(探测空闲显存,不足回落 CPU,
+的 `[local_models.ocr]`/`[local_models.speech]` 节:`device` 支持 auto(探测空闲显存,不足回落 CPU,
 运行中显存耗尽自动转 CPU)/gpu(显式要求,不足报错不降级)/cpu 三态;
 `table_recognition` 开启需空闲显存约 7.8 GB,8 GB 卡建议关闭;
 `gpu_memory_limit_mb` 是 paddle 显存池上限,默认值即最低值(表格开

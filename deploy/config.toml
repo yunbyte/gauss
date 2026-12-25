@@ -54,10 +54,15 @@ model = "deepseek-flash"
 provider = "deepseek"
 model = "deepseek-v4-pro"
 
-# OCR 识别的设备与显存策略。
-# device: auto=加载时探测空闲显存,达标走 GPU、不足回落 CPU,运行中显存
-#         耗尽自动转 CPU(进程重启后恢复探测);gpu=显式要求,显存不足报错
-#         不降级;cpu=固定 CPU,占用内存条约 3~4 GB,无显存参数。
+# 本地模型：OCR、语音合成与知识库嵌入三组本机推理组件，与上方 [models]
+# （云端 API 模型别名）相对。各组件的 device 三态语义一致：
+# auto=加载时探测空闲显存，达标走 GPU、不足回落 CPU，OCR 运行中显存
+#       耗尽自动转 CPU(进程重启后恢复探测)
+# gpu=显式要求，显存不足或没有 CUDA 时该功能报错或退化为词面匹配，
+#     不静默换设备
+# cpu=固定 CPU(OCR 占用内存条约 3~4 GB，无显存参数)
+[local_models]
+
 # table_recognition: 表格区域是否经表格模型转 Markdown。开启需 GPU 形态
 #         空闲显存约 7.8 GB(全产线池峰值实测约 7.3 GB),8 GB 显存的卡
 #         独占也贴边,建议关闭,表格题由解题多模态大模型直接读原图兜底;
@@ -65,21 +70,21 @@ model = "deepseek-v4-pro"
 # gpu_memory_limit_mb: paddle 显存池上限,默认值即最低值——表格开 10000、
 #         关 4000;显式配置低于最低值启动时报配置错误(OCR 功能级,服务
 #         不受影响)。cpu 形态下此参数被忽略。
-[ocr]
+[local_models.ocr]
 device = "auto"
 table_recognition = false
 gpu_memory_limit_mb = 4000
 
-# 语音合成(MeloTTS/torch)的设备,语义同 [ocr] 的 device;torch 显存占用
-# 约 0.5 GB 且按需分配,无池上限参数
-[speech]
+# 语音合成(MeloTTS/torch)。torch 显存占用约 0.5 GB 且按需分配,
+# 无池上限参数
+[local_models.speech]
 device = "auto"
 
-# 知识库嵌入模型(bge-base-zh-v1.5,768 维)的设备,语义同 [ocr] 的 device。
-# 加载在 OCR 与语音之后,探测到的是两者常驻后的剩余显存;空闲显存不足
-# 1 GB 时 auto 回落 CPU(gpu 显式要求不足则检索退回词面匹配)。CPU 单次
-# 查询约 20 毫秒,GPU 上更快,但差距相对一次解题的总时延可忽略
-[kb]
+# 知识库嵌入模型(bge-base-zh-v1.5,768 维)。加载在 OCR 与语音之后,
+# 探测到的是两者常驻后的剩余显存;空闲显存不足 1 GB 时 auto 回落 CPU
+# (gpu 显式要求不足则检索退回词面匹配)。CPU 单次查询约 20 毫秒,GPU
+# 更快,但差距相对一次解题的总时延可忽略
+[local_models.knowledge]
 device = "auto"
 
 # 提供商：全部经 OpenAI 兼容接口访问。

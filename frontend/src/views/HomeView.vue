@@ -370,25 +370,36 @@ const kbDocs = ref<KbDocument[]>([])
 const kbError = ref('')
 const kbUploading = ref(false)
 const kbFileInput = ref<HTMLInputElement | null>(null)
-// 可选的识别页码范围（如 9-17），上传前填写
+// 可选的识别页码范围（如 9-17）与文档类型（留空自动判断）
 const kbPages = ref('')
+const kbDocKind = ref('')
 // 核对界面当前打开的文档 ID；ready 文档先进 reopen 再打开
 const kbReviewId = ref('')
 let kbTimer: number | undefined
 
 const kbBusyStatuses = ['pending', 'parsing', 'indexing']
 
-function kbStatusText(doc: KbDocument): string {
-  if (doc.status === 'failed') return doc.error ? `处理失败：${doc.error}` : '处理失败'
-  if (doc.status === 'parsing') return '识别中……'
-  if (doc.status === 'pending') return '排队中……'
-  if (doc.status === 'indexing') return '建索引中……'
-  if (doc.status === 'review') {
-    return `待核对 · ${doc.chunk_count} 块`
-  }
-  const kind = doc.doc_kind === 'paper' ? '试卷' : doc.doc_kind === 'answer' ? '答案解析' : '讲义'
-  const paired = doc.answer_filename ? ` · 已配对《${doc.answer_filename}》` : ''
-  return `${kind} · 已入库 · ${doc.chunk_count} 块${paired}`
+// 行内只放简短状态徽标；完整信息（错误、块数、配对）收进「详情」按钮
+function kbStatusBadge(doc: KbDocument): string {
+  if (doc.status === 'failed') return '失败'
+  if (doc.status === 'parsing') return '识别中'
+  if (doc.status === 'pending') return '排队中'
+  if (doc.status === 'indexing') return '建索引中'
+  if (doc.status === 'review') return '待核对'
+  return '已入库'
+}
+
+function kbKindLabel(doc: KbDocument): string {
+  return doc.doc_kind === 'paper' ? '试卷' : doc.doc_kind === 'answer' ? '答案解析' : '讲义资料'
+}
+
+function kbDetailText(doc: KbDocument): string {
+  const parts = [kbKindLabel(doc), `${doc.chunk_count} 块`]
+  if (doc.pages) parts.push(`${doc.pages} 页`)
+  if (doc.answer_filename) parts.push(`已配对《${doc.answer_filename}》`)
+  if (doc.status === 'failed') parts.unshift(doc.error || '处理失败')
+  else parts.unshift(`状态：${kbStatusBadge(doc)}`)
+  return parts.join(' · ')
 }
 
 async function refreshKb(): Promise<void> {
@@ -415,6 +426,8 @@ function openKb(): void {
 function closeKb(): void {
   kbOpen.value = false
   kbReviewId.value = ''
+  kbPairingFor.value = ''
+  kbDetailFor.value = ''
   window.clearInterval(kbTimer)
 }
 
@@ -427,9 +440,10 @@ async function onKbUpload(event: Event): Promise<void> {
   kbUploading.value = true
   try {
     for (const file of files) {
-      await uploadKbDocument(file, kbPages.value.trim())
+      await uploadKbDocument(file, kbPages.value.trim(), kbDocKind.value)
     }
     kbPages.value = ''
+    kbDocKind.value = ''
     await refreshKb()
   } catch (e) {
     kbError.value = e instanceof Error ? e.message : '上传失败'
@@ -466,16 +480,47 @@ function onReviewClosed(): void {
   void refreshKb()
 }
 
-// 可配对的答案文档：类型为答案解析且已入库
+// 正在配对的行：试卷行配答案、答案行配试卷，按钮点击才出现选择框
+const kbPairingFor = ref('')
+const kbDetailFor = ref('')
+
+function togglePairing(doc: KbDocument): void {
+  kbPairingFor.value = kbPairingFor.value === doc.id ? '' : doc.id
+  kbDetailFor.value = ''
+}
+
+// 可配对的答案文档与试卷：类型匹配且已入库
 const kbAnswerOptions = computed(() =>
   kbDocs.value.filter((d) => d.doc_kind === 'answer' && d.status === 'ready'),
 )
+const kbPaperOptions = computed(() =>
+  kbDocs.value.filter((d) => d.doc_kind === 'paper' && d.status === 'ready'),
+)
+// 答案行的当前配对：哪份试卷引用了这份答案
+function paperPairedWith(answerId: string): KbDocument | undefined {
+  return kbDocs.value.find((d) => d.answer_doc_id === answerId)
+}
 
 async function changeKbAnswer(doc: KbDocument, event: Event): Promise<void> {
   const value = (event.target as HTMLSelectElement).value || null
   kbError.value = ''
+  kbPairingFor.value = ''
   try {
-    await setKbAnswer(doc.id, value)
+    if (doc.doc_kind === 'paper') {
+      // 试卷行：直接设置该试卷配对的答案
+      await setKbAnswer(doc.id, value)
+    } else {
+      // 答案行：value 是要配对的试卷 ID；换绑时先解除旧试卷的配对
+      const previous = paperPairedWith(doc.id)
+      if (!value && previous) {
+        await setKbAnswer(previous.id, null)
+      } else if (value && previous && previous.id !== value) {
+        await setKbAnswer(previous.id, null)
+        await setKbAnswer(value, doc.id)
+      } else if (value) {
+        await setKbAnswer(value, doc.id)
+      }
+    }
     await refreshKb()
   } catch (e) {
     kbError.value = e instanceof Error ? e.message : '配对失败'
@@ -527,27 +572,26 @@ onUnmounted(() => window.clearInterval(kbTimer))
             <button type="button" class="speech-btn" @click="closeKb">关闭</button>
           </div>
         </div>
-        <p class="kb-hint">支持 PDF、图片与 TXT/Markdown；单文件不超过 20MB，PDF 不超过 30 页。上传后先核对识别文本，确认入库才会参与解题检索。</p>
+        <p class="kb-hint">支持 PDF、图片与 TXT/Markdown；单文件不超过 20MB，PDF 不超过 30 页。上传后先核对识别文本，确认入库才会参与解题检索；试卷可配对答案解析，命中试卷题时按题号带出解析。</p>
         <p v-if="kbError" class="error">{{ kbError }}</p>
         <div class="kb-upload-row">
           <label class="kb-pages-label">识别页码范围（可选，如 9-17）</label>
           <input v-model="kbPages" class="kb-pages-input" placeholder="全部页" />
+          <label class="kb-pages-label">文档类型</label>
+          <select v-model="kbDocKind" class="kb-pages-input">
+            <option value="">自动判断</option>
+            <option value="paper">试卷</option>
+            <option value="answer">答案解析</option>
+            <option value="notes">讲义资料</option>
+          </select>
         </div>
         <ul class="kb-list">
-          <li v-for="d in kbDocs" :key="d.id">
+          <li v-for="d in kbDocs" :key="d.id" :class="{ expanded: kbDetailFor === d.id || kbPairingFor === d.id }">
             <span class="kb-name" :title="d.filename">{{ d.filename }}</span>
-            <span class="kb-status" :class="{ failed: d.status === 'failed' }">{{ kbStatusText(d) }}</span>
-            <select
-              v-if="d.doc_kind === 'paper' && d.status === 'ready'"
-              class="kb-answer-select"
-              :value="d.answer_doc_id ?? ''"
-              title="配对答案文档：命中试卷题时按题号带出解析"
-              @change="changeKbAnswer(d, $event)"
-            >
-              <option value="">配对答案…</option>
-              <option v-for="a in kbAnswerOptions" :key="a.id" :value="a.id">{{ a.filename }}</option>
-              <option v-if="d.answer_doc_id" value="">取消配对</option>
-            </select>
+            <span class="kb-status" :class="{ failed: d.status === 'failed' }">{{ kbStatusBadge(d) }}</span>
+            <button type="button" class="speech-btn" @click="kbDetailFor = kbDetailFor === d.id ? '' : d.id; kbPairingFor = ''">
+              详情
+            </button>
             <button
               v-if="d.status === 'review' || d.status === 'ready'"
               type="button"
@@ -556,7 +600,32 @@ onUnmounted(() => window.clearInterval(kbTimer))
             >
               {{ d.status === 'ready' ? '重新核对' : '核对' }}
             </button>
+            <button
+              v-if="(d.doc_kind === 'paper' || d.doc_kind === 'answer') && d.status === 'ready'"
+              type="button"
+              class="speech-btn"
+              @click="togglePairing(d)"
+            >
+              {{ d.doc_kind === 'paper' ? '配对答案' : '配对试卷' }}
+            </button>
             <button type="button" class="speech-btn" @click="removeKbDoc(d)">删除</button>
+            <div v-if="kbDetailFor === d.id" class="kb-detail-line">{{ kbDetailText(d) }}</div>
+            <div v-if="kbPairingFor === d.id" class="kb-pairing-line">
+              <template v-if="d.doc_kind === 'paper'">
+                <label>选择答案文档：</label>
+                <select class="kb-answer-select" :value="d.answer_doc_id ?? ''" @change="changeKbAnswer(d, $event)">
+                  <option value="">不配对</option>
+                  <option v-for="a in kbAnswerOptions" :key="a.id" :value="a.id">{{ a.filename }}</option>
+                </select>
+              </template>
+              <template v-else>
+                <label>选择要配对的试卷：</label>
+                <select class="kb-answer-select" :value="paperPairedWith(d.id)?.id ?? ''" @change="changeKbAnswer(d, $event)">
+                  <option value="">不配对</option>
+                  <option v-for="p in kbPaperOptions" :key="p.id" :value="p.id">{{ p.filename }}</option>
+                </select>
+              </template>
+            </div>
           </li>
         </ul>
         <p v-if="!kbDocs.length" class="kb-empty">还没有文档，上传后先核对再入库，解题时会自动检索并引用相关内容。</p>
@@ -970,12 +1039,12 @@ onUnmounted(() => window.clearInterval(kbTimer))
   z-index: 50;
 }
 .kb-panel {
-  width: min(46rem, 92vw);
-  max-height: 80vh;
+  width: min(60rem, 94vw);
+  max-height: 88vh;
   overflow: auto;
   background: #fff;
   border-radius: 14px;
-  padding: 1.2rem 1.4rem;
+  padding: 1.2rem 1.6rem;
   box-shadow: 0 18px 50px rgba(15, 23, 42, 0.25);
 }
 .kb-head {
@@ -1004,8 +1073,9 @@ onUnmounted(() => window.clearInterval(kbTimer))
 .kb-list li {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.6rem;
-  padding: 0.45rem 0;
+  padding: 0.45rem 0.3rem;
   border-bottom: 1px dashed #e3e9f2;
 }
 .kb-name {
@@ -1047,11 +1117,30 @@ onUnmounted(() => window.clearInterval(kbTimer))
   font-size: 0.85rem;
 }
 .kb-answer-select {
-  max-width: 10rem;
-  font-size: 0.8rem;
+  max-width: 16rem;
+  font-size: 0.82rem;
   border: 1px solid #d4dbe6;
   border-radius: 8px;
   padding: 0.25rem 0.4rem;
   background: transparent;
+}
+.kb-detail-line,
+.kb-pairing-line {
+  /* 展开行保持原有设计：占满一整行放在主行下方，内容靠右对齐 */
+  width: 100%;
+  justify-content: flex-end;
+  font-size: 0.82rem;
+  color: #5b6b82;
+  padding: 0.35rem 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  background: rgba(74, 108, 247, 0.06);
+  border-radius: 8px;
+}
+.kb-list li.expanded {
+  background: rgba(74, 108, 247, 0.05);
+  border-radius: 8px;
 }
 </style>

@@ -50,3 +50,12 @@ tokenizers 约束在 Python 3.12 无轮子），中文 BERT 调用的是稳定 A
 引入方式：app/tts/engine.py 把本目录加入 sys.path，不走 pip 安装（上游
 setup.py 的 install_requires 会拖入全部训练依赖，post-install 还会下载
 日语 unidic 词典）。
+
+## 2026-12-25 BERT 加载 meta 残留自愈
+
+transformers（5.24，accelerate 未安装）偶发把 BertForMaskedLM 缺失的绑定权重
+（cls.predictions.decoder.weight/bias）留在 meta 设备上，后续 `.to(device)` 抛
+「Cannot copy out of meta tensor」，视频配音失败。chinese_bert.get_bert_feature
+的加载处增加检测与重试：加载后检查 meta 参数，有残留即重新加载（最多 3 次，
+重载成功实测一次即愈），三次仍失败才抛错让视频任务显式失败。附带把
+from_pretrained 与 .to 拆开（原一行链式调用无法插入检测）。

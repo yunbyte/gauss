@@ -14,6 +14,7 @@ from collections.abc import AsyncIterator
 from datetime import datetime
 
 from app.agent.loop import agent_events
+from app.agent import figures
 from app.agent.prompts import SOLVE_SYSTEM_PROMPT
 from app.llm.client import get_client, model_name, route_options
 from app.kb import service
@@ -253,14 +254,30 @@ async def solve_stream(
         client, _ = get_client(model_alias)
         style, extra_params = route_options(model_alias)
         yield _event("stage", stage="solve", status="running", label="模型求解中", model=model)
-        # 智能体循环：正文累积为最终解答，工具轮次之间的过渡正文不算数
+        # 智能体循环：正文累积为最终解答，工具轮次之间的过渡正文不算数；
+        # full_text 全程累积——模型在工具后只补写一小段而非重写全文时，
+        # 用它兜底，避免前面的求解过程被截断丢失
         buffer = ""
+        full_text = ""
         async for ev in agent_events(client, model, messages, style=style, params=extra_params):
             if ev["event"] == "tool":
                 buffer = ""
             elif ev["event"] == "delta":
                 buffer += ev["data"]["text"]
+                full_text += ev["data"]["text"]
             yield ev
+        # 图形块核对（宁缺毋滥）：合法块补采样点入库，不合法块整体删除；
+        # 流式期间已按原始文本展示，落库的是清洗后的内容，完成同步后前端
+        # 据此渲染。核对自身异常不拦解答，保留原文
+        try:
+            cleaned = figures.clean_answer(buffer)[0]
+            if "## 思路" not in cleaned and "## 思路" in figures.clean_answer(full_text)[0]:
+                # 最后一段只是补充（如工具后换一种解法再讲一遍）：回退到
+                # 完整累积文本，两种解法都保留
+                cleaned = figures.clean_answer(full_text)[0]
+            buffer = cleaned
+        except Exception:  # noqa: BLE001 图形清洗失败不拦解答
+            pass
         if session_id:
             answer_id = db.add_message(session_id, "assistant", buffer, model=model)
         if reuse and buffer:

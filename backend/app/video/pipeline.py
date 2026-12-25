@@ -108,4 +108,9 @@ async def run_video_task(video_id: int, message_id: int, model_alias: str | None
             storyboard=json.dumps(result.storyboard, ensure_ascii=False),
         )
     except Exception as exc:  # noqa: BLE001 兜底落状态，不让任务无声消失
+        # 完整堆栈进日志（任务表只存简短信息），排障需要定位到具体帧
+        import traceback
+
+        print(f"[video] 任务 {video_id} 失败：{exc}", flush=True)
+        traceback.print_exc()
         db.update_video(video_id, status="failed", error=str(exc)[:500])

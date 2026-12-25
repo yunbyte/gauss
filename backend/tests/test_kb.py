@@ -356,6 +356,26 @@ def test_unsupported_type_rejected():
     assert resp.status_code == 400
 
 
+def test_upload_doc_kind_override_and_invalid():
+    """上传时可指定类型覆盖文件名自动判断；非法类型报 400。"""
+    resp = client.post(
+        "/api/kb/documents",
+        files={"file": ("试卷样式的名字.pdf", _image_pdf(1, "kind-check"), "application/pdf")},
+        data={"pages": "", "doc_kind": "notes"},
+    )
+    assert resp.status_code == 200
+    doc_id = resp.json()["id"]
+    asyncio.run(service.ingest(doc_id, "试卷样式的名字.pdf", _image_pdf(1, "kind-check")))
+    doc = client.get(f"/api/kb/documents/{doc_id}").json()
+    assert doc["doc_kind"] == "notes"  # 名字像试卷但用户指定了讲义资料
+    cleanup_doc(doc_id)
+    assert client.post(
+        "/api/kb/documents",
+        files={"file": ("x.pdf", b"%PDF-1.4", "application/pdf")},
+        data={"pages": "", "doc_kind": "circle"},
+    ).status_code == 400
+
+
 # ---------- 混合检索 ----------
 
 def _fake_vector(text: str, dim: int = 16) -> np.ndarray:

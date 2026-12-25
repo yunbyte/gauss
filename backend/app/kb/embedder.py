@@ -1,9 +1,9 @@
 """知识库嵌入模型：bge-base-zh-v1.5 的加载与向量编码。
 
-运行设备跟随 config.toml 的 [kb] device，语义同 [ocr]/[speech] 的
-device：auto 探测空闲显存、达标走 GPU 否则 CPU；gpu 显式要求但显存
-不足或没有 CUDA 时记为不可用；cpu 固定。加载排在 OCR 与语音之后，
-探测到的是两者常驻后的剩余显存。
+运行设备跟随 config.toml 的 [local_models.knowledge] device，语义同
+[local_models.ocr] 的 device：auto 探测空闲显存、达标走 GPU 否则 CPU；
+gpu 显式要求但显存不足或没有 CUDA 时记为不可用；cpu 固定。加载排在
+OCR 与语音之后，探测到的是两者常驻后的剩余显存。
 
 模型文件在 backend/vendor/models/ 下（不入库）。不可用（配置错误、
 设备不满足、权重缺失、加载失败）时检索退回只用词面包含度，不影响
@@ -46,28 +46,28 @@ def _plan_device() -> tuple[str, str]:
     """
     from app.config import settings
 
-    if settings.kb_config_error:
-        return "cpu", settings.kb_config_error
+    if settings.knowledge_config_error:
+        return "cpu", settings.knowledge_config_error
     import torch
 
-    device = settings.kb_device
+    device = settings.knowledge_device
     if not torch.cuda.is_available():
         if device == "gpu":
-            return "cpu", "[kb] device=gpu 但当前环境没有 CUDA"
+            return "cpu", "[knowledge] device=gpu 但当前环境没有 CUDA"
         return "cpu", ""
     try:
         free, _total = torch.cuda.mem_get_info()
     except Exception as exc:  # noqa: BLE001 探测失败按显存不足处理
         if device == "gpu":
-            return "cpu", f"[kb] GPU 显存探测失败：{exc}"
+            return "cpu", f"[knowledge] GPU 显存探测失败：{exc}"
         return "cpu", ""
     free_gb = free / 2**30
     if free_gb >= _GPU_MIN_FREE_GB:
         return "gpu", ""
     if device == "gpu":
-        return "cpu", f"[kb] GPU 空闲显存 {free_gb:.1f} GB 不足 {_GPU_MIN_FREE_GB} GB"
+        return "cpu", f"[knowledge] GPU 空闲显存 {free_gb:.1f} GB 不足 {_GPU_MIN_FREE_GB} GB"
     print(
-        f"[kb] auto 探测空闲显存 {free_gb:.1f} GB 不足 {_GPU_MIN_FREE_GB} GB，嵌入模型走 CPU",
+        f"[knowledge] auto 探测空闲显存 {free_gb:.1f} GB 不足 {_GPU_MIN_FREE_GB} GB，嵌入模型走 CPU",
         flush=True,
     )
     return "cpu", ""
@@ -87,7 +87,7 @@ def _load() -> None:
     try:
         device, reason = _plan_device()
     except Exception as exc:  # noqa: BLE001 设备判定失败按不可用处理
-        _UNAVAILABLE = f"[kb] 设备判定失败：{exc}"
+        _UNAVAILABLE = f"[knowledge] 设备判定失败：{exc}"
         return
     if reason:
         _UNAVAILABLE = reason
@@ -96,8 +96,10 @@ def _load() -> None:
         from transformers import AutoModel, AutoTokenizer
 
         tokenizer = AutoTokenizer.from_pretrained(str(_MODEL_DIR))
-        model = AutoModel.from_pretrained(str(_MODEL_DIR)).eval().to(device)
-        _TOKENIZER, _MODEL, _DEVICE = tokenizer, model, device
+        # torch 的设备名是 cuda 而不是 gpu（配置面向用户写作 gpu）
+        torch_device = "cuda" if device == "gpu" else "cpu"
+        model = AutoModel.from_pretrained(str(_MODEL_DIR)).eval().to(torch_device)
+        _TOKENIZER, _MODEL, _DEVICE = tokenizer, model, torch_device
     except Exception as exc:  # noqa: BLE001 加载失败检索退回词面匹配
         _UNAVAILABLE = f"嵌入模型加载失败：{exc}"
 
@@ -132,7 +134,7 @@ async def embed_texts(texts: list[str]) -> list | None:
     except Exception as exc:  # noqa: BLE001 编码失败退回词面匹配
         global _UNAVAILABLE
         _UNAVAILABLE = f"嵌入模型编码失败：{exc}"
-        print(f"[kb] {_UNAVAILABLE}", flush=True)
+        print(f"[knowledge] {_UNAVAILABLE}", flush=True)
         return None
 
 
@@ -141,6 +143,6 @@ async def warmup() -> None:
     loop = asyncio.get_running_loop()
     await loop.run_in_executor(_EXECUTOR, _load)
     if _MODEL is not None:
-        print(f"[kb] 嵌入模型已加载（{_DEVICE}）", flush=True)
+        print(f"[knowledge] 嵌入模型已加载（{_DEVICE}）", flush=True)
     elif _UNAVAILABLE:
-        print(f"[kb] 嵌入模型不可用：{_UNAVAILABLE}", flush=True)
+        print(f"[knowledge] 嵌入模型不可用：{_UNAVAILABLE}", flush=True)

@@ -25,9 +25,10 @@ _REPAIR_INSTRUCTION = """\
 完整的分镜 JSON（是完整脚本，不是只输出改动部分），输出要求与之前
 一致：只含一个 JSON 对象，不带解释与代码块。
 
-特别重申两条：全文禁止 LaTeX 记号（板书用 x²、√2、≤ 这类 Unicode
+特别重申三条：全文禁止 LaTeX 记号（板书用 x²、√2、≤ 这类 Unicode
 符号，旁白用中文读法）；board.lines 是该段结束时画面的完整内容，
-未变化的行也要原样重复。
+未变化的行也要原样重复；若问题涉及旁白总字数，每段旁白压缩到
+45 字以内（全片 ≤260 字，留出余量），可合并或删除次要段。
 
 原题目/解答内容：
 
@@ -63,7 +64,14 @@ async def _complete(messages: list[dict], model_alias: str | None) -> str:
 
 
 async def generate_storyboard(content: str, model_alias: str | None = None) -> dict:
-    """题目或解答文本转合法分镜 JSON，校验不过自动回炉修复。"""
+    """题目或解答文本转合法分镜 JSON，校验不过自动回炉修复。
+
+    解答里的 gauss-figure 块在进入分镜前剥掉：分镜的图形由自己的
+    figure 体系描述，图文两套数据不混用。
+    """
+    from app.agent.figures import strip_blocks
+
+    content = strip_blocks(content)
     user = content
     last_error = ""
     for round_no in range(1, REPAIR_ROUNDS + 1):
